@@ -9,6 +9,7 @@
 
 # Compiled test executables
 distance_tests
+shot_tracker_tests
 *.out
 *.o
 *.dSYM/
