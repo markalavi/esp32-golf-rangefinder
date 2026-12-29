@@ -2,31 +2,66 @@
 #include <Wire.h>
 #include <Adafruit_GPS.h>
 
+#include "Distance.h"
+#include "ShotTracker.h"
+
 // ========================================
-// GPS Object
+// Configuration
+// ========================================
+
+constexpr bool SIMULATION_MODE = true;
+
+constexpr unsigned long LED_INTERVAL = 2000;
+constexpr unsigned long DISPLAY_INTERVAL = 1000;
+constexpr unsigned long GPS_TIMEOUT = 3500;
+
+constexpr Coordinate SIM_START = {
+    33.550000,
+    -82.100000
+};
+
+constexpr double SIM_STEP = 0.0001;
+
+// ========================================
+// GPS and Shot Tracker Objects
 // ========================================
 
 Adafruit_GPS GPS(&Wire);
 
+ShotTracker tracker;
+
+Coordinate currentPosition = SIM_START;
+
 // ========================================
-// LED Timing Variables
+// Timing Variables
 // ========================================
 
-unsigned long previousTime = 0;
-const unsigned long interval = 2000;
+unsigned long previousLEDTime = 0;
+unsigned long previousDisplayTime = 0;
+unsigned long lastGPSUpdate = 0;
+
+// ========================================
+// System State
+// ========================================
 
 bool ledState = false;
-
-// ========================================
-// GPS Display Timing Variables
-// ========================================
-
-unsigned long previousDisplayTime = 0;
-const unsigned long displayInterval = 1000;
-
-// Track successful GPS messages
-unsigned long lastGPSUpdate = 0;
 bool receivedGPSData = false;
+bool validFix = false;
+
+// ========================================
+// Determine GPS Availability
+// ========================================
+
+bool hasValidGPS() {
+
+    if (SIMULATION_MODE) {
+        return true;
+    }
+
+    return receivedGPSData &&
+           validFix &&
+           (millis() - lastGPSUpdate < GPS_TIMEOUT);
+}
 
 // ========================================
 // Read and Parse GPS Data
@@ -34,78 +69,249 @@ bool receivedGPSData = false;
 
 void readGPS() {
 
-    // Read incoming GPS characters
+    if (SIMULATION_MODE) {
+        return;
+    }
+
     GPS.read();
 
-    // Check if a complete NMEA message has arrived
     if (GPS.newNMEAreceived()) {
 
-        // Parse the message and check for success
-        if (GPS.parse(GPS.lastNMEA())) {
+        char* sentence = GPS.lastNMEA();
 
-            lastGPSUpdate = millis();
+        // Identify the position message before parsing
+        bool isGGA = strncmp(sentence, "$GNGGA,", 7) == 0 ||
+                     strncmp(sentence, "$GPGGA,", 7) == 0;
+
+        if (GPS.parse(sentence) && isGGA) {
+
             receivedGPSData = true;
+            lastGPSUpdate = millis();
 
+            validFix = GPS.fix && GPS.fixquality > 0;
+
+            if (validFix) {
+
+                currentPosition.latitude =
+                    GPS.latitudeDegrees;
+
+                currentPosition.longitude =
+                    GPS.longitudeDegrees;
+            }
         }
     }
 }
 
 // ========================================
-// Display GPS Information
+// Handle User Input
 // ========================================
 
-void displayGPS() {
+void handleInput() {
 
+    if (Serial.available() == 0) {
+        return;
+    }
+
+    char command = Serial.read();
+
+    switch (command) {
+
+        // Mark starting position
+        case 'm':
+        case 'M':
+
+            if (hasValidGPS()) {
+
+                markShot(tracker, currentPosition);
+
+                Serial.println("Shot marked.");
+
+            } else {
+
+                Serial.println("Cannot mark: GPS unavailable.");
+            }
+
+            break;
+
+        // Stop tracking
+        case 's':
+        case 'S':
+
+            if (tracker.state != ShotState::TRACKING) {
+
+                Serial.println("No active shot.");
+
+            } else if (!hasValidGPS()) {
+
+                Serial.println("Cannot stop: GPS unavailable.");
+
+            } else {
+
+                updateShot(tracker, currentPosition);
+                stopShot(tracker);
+
+                Serial.println("Shot measurement saved.");
+            }
+
+            break;
+
+        // Clear measurement
+        case 'c':
+        case 'C':
+
+            clearShot(tracker);
+
+            Serial.println("Shot cleared.");
+
+            break;
+
+        // Simulate movement north
+        case 'n':
+        case 'N':
+
+            if (SIMULATION_MODE) {
+
+                currentPosition.latitude += SIM_STEP;
+
+                Serial.println("Simulated movement north.");
+            }
+
+            break;
+
+        // Reset simulated position
+        case 'r':
+        case 'R':
+
+            if (SIMULATION_MODE) {
+
+                currentPosition = SIM_START;
+
+                Serial.println("Simulation position reset.");
+            }
+
+            break;
+
+        // Ignore other characters
+        default:
+            break;
+    }
+}
+
+// ========================================
+// Update LED
+// ========================================
+
+void updateLED(unsigned long currentTime) {
+
+    if (currentTime - previousLEDTime >= LED_INTERVAL) {
+
+        previousLEDTime = currentTime;
+
+        ledState = !ledState;
+
+        digitalWrite(LED_BUILTIN, ledState);
+    }
+}
+
+// ========================================
+// Display Rangefinder Dashboard
+// ========================================
+
+void displayRangefinder() {
+
+    Serial.println();
     Serial.println("================================");
     Serial.println("        GOLF RANGEFINDER");
     Serial.println("================================");
 
-    // Check whether GPS data is still arriving
-    if (!receivedGPSData || millis() - lastGPSUpdate > 3500) {
+    // Display GPS information
+    if (SIMULATION_MODE) {
 
-        Serial.println("Waiting for GPS data...");
+        Serial.println("Mode: SIMULATION");
 
+    } else {
+
+        Serial.println("Mode: LIVE GPS");
+
+        if (hasValidGPS()) {
+
+            Serial.println("GPS Fix: VALID");
+
+            Serial.print("Satellites: ");
+            Serial.println(GPS.satellites);
+
+            Serial.print("HDOP: ");
+            Serial.println(GPS.HDOP, 2);
+
+            Serial.print("Altitude: ");
+            Serial.print(GPS.altitude, 1);
+            Serial.println(" m");
+
+        } else {
+
+            Serial.println("GPS Fix: UNAVAILABLE");
+        }
     }
-    else if (GPS.fix) {
 
-        // Convert knots to miles per hour
-        float speedMPH = GPS.speed * 1.15078f;
-
-        Serial.println("GPS Fix: VALID");
+    // Display current coordinates
+    if (hasValidGPS()) {
 
         Serial.print("Latitude: ");
-        Serial.println(GPS.latitudeDegrees, 6);
+        Serial.println(currentPosition.latitude, 6);
 
         Serial.print("Longitude: ");
-        Serial.println(GPS.longitudeDegrees, 6);
-
-        Serial.print("Satellites: ");
-        Serial.println(GPS.satellites);
-
-        Serial.print("Altitude: ");
-        Serial.print(GPS.altitude, 1);
-        Serial.println(" m");
-
-        Serial.print("HDOP: ");
-        Serial.println(GPS.HDOP, 2);
-
-        Serial.print("Speed: ");
-        Serial.print(speedMPH, 2);
-        Serial.println(" mph");
-
+        Serial.println(currentPosition.longitude, 6);
     }
-    else {
 
-        Serial.println("GPS Fix: INVALID");
-        Serial.println("Searching for satellites...");
+    Serial.println("--------------------------------");
 
-        Serial.print("Satellites: ");
-        Serial.println(GPS.satellites);
+    // Display tracking state
+    switch (tracker.state) {
 
+        case ShotState::IDLE:
+
+            Serial.println("Shot Tracking: IDLE");
+            Serial.println("Distance: --");
+
+            break;
+
+        case ShotState::TRACKING:
+
+            Serial.println("Shot Tracking: ACTIVE");
+
+            if (hasValidGPS()) {
+
+                Serial.print("Distance: ");
+                Serial.print(tracker.distanceYards, 1);
+                Serial.println(" yards");
+
+            } else {
+
+                Serial.println("Distance: GPS unavailable");
+            }
+
+            break;
+
+        case ShotState::STOPPED:
+
+            Serial.println("Shot Tracking: STOPPED");
+
+            Serial.print("Final Distance: ");
+            Serial.print(tracker.distanceYards, 1);
+            Serial.println(" yards");
+
+            break;
+    }
+
+    Serial.println("--------------------------------");
+    Serial.println("[M] Mark  [S] Stop  [C] Clear");
+
+    if (SIMULATION_MODE) {
+
+        Serial.println("[N] Move North  [R] Reset GPS");
     }
 
     Serial.println("================================");
-    Serial.println();
 }
 
 // ========================================
@@ -114,23 +320,20 @@ void displayGPS() {
 
 void setup() {
 
-    // Initialize serial communication
     Serial.begin(115200);
 
-    // Initialize onboard LED
     pinMode(LED_BUILTIN, OUTPUT);
 
-    // Initialize I2C
-    Wire.begin();
+    // Initialize physical GPS only in live mode
+    if (!SIMULATION_MODE) {
 
-    // Initialize GPS receiver
-    GPS.begin(0x10);
+        Wire.begin();
 
-    // Request only RMC and GGA messages
-    GPS.sendCommand(PMTK_SET_NMEA_OUTPUT_RMCGGA);
+        GPS.begin(0x10);
 
-    // Set GPS update frequency to 1 Hz
-    GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);
+        GPS.sendCommand(PMTK_SET_NMEA_OUTPUT_RMCGGA);
+        GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);
+    }
 
     Serial.println("Golf Rangefinder Initialized");
 }
@@ -143,24 +346,25 @@ void loop() {
 
     unsigned long currentTime = millis();
 
-    // Task 1: Continuously read GPS data
+    // Task 1: Read GPS data
     readGPS();
 
-    // Task 2: Toggle LED every 2 seconds
-    if (currentTime - previousTime >= interval) {
+    // Task 2: Process user commands
+    handleInput();
 
-        previousTime = currentTime;
+    // Task 3: Update LED
+    updateLED(currentTime);
 
-        ledState = !ledState;
-
-        digitalWrite(LED_BUILTIN, ledState);
-    }
-
-    // Task 3: Display GPS information every second
-    if (currentTime - previousDisplayTime >= displayInterval) {
+    // Task 4: Update measurement and display
+    if (currentTime - previousDisplayTime >= DISPLAY_INTERVAL) {
 
         previousDisplayTime = currentTime;
 
-        displayGPS();
+        if (hasValidGPS()) {
+
+            updateShot(tracker, currentPosition);
+        }
+
+        displayRangefinder();
     }
 }
