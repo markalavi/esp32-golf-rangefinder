@@ -1,0 +1,21 @@
+# PlatformIO build files
+.pio/
+
+# VS Code generated files
+.vscode/
+
+# macOS files
+.DS_Store
+
+# Compiled test executables
+distance_tests
+*.out
+*.o
+*.dSYM/
+
+# Local environment variables
+.env
+
+# Local GPS logs
+*.log
+gps_logs/
