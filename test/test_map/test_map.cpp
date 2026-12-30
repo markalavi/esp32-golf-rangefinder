@@ -3,12 +3,14 @@
 #include <iostream>
 #include "HoleMap.h"
 #include "CourseLayer.h"
+#include "camera_checks.h"
 #include "courses/JonesCreek.h"
 
 int main() {
     using namespace HoleMap;
     const auto& h = JonesCreek::HOLE_8;
     Projection map(h);
+    testCamera(map);
     const Pixel tee = map.project(h.whiteTee);
     const Pixel center = map.project(h.green.center);
     assert(std::abs(tee.x-68)<1e-6 && std::abs(tee.y-98)<1e-6);

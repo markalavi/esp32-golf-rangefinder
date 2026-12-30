@@ -1,18 +1,28 @@
 #pragma once
-#include "HoleMap.h"
+#include "MapCamera.h"
 #include "courses/Jones8Geometry.h"
 
 // Project once. Paint inclusive spans into a TFT strip or a host test buffer.
 namespace CourseArt {
 class Layer {
     struct XY { float x,y; };
+    XY original[sizeof(points)/sizeof(points[0])];
     XY screen[sizeof(points)/sizeof(points[0])];
 public:
     explicit Layer(const HoleMap::Projection& proj) {
         unsigned i=0;
         for(const auto& p: points) {
             auto q=proj.project({p.lat * 1e-7,p.lon * 1e-7});
-            screen[i++]={float(q.x),float(q.y)};
+            original[i]=screen[i]=XY{float(q.x),float(q.y)};
+            ++i;
+        }
+    }
+
+    // Transform vertices before rasterizing to preserve detail at 4x.
+    void apply(const HoleMap::Camera& camera) {
+        for(unsigned i=0;i<sizeof(screen)/sizeof(screen[0]);++i) {
+            auto p=camera.screen({original[i].x,original[i].y});
+            screen[i]={float(p.x),float(p.y)};
         }
     }
 

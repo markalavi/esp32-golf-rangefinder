@@ -369,10 +369,10 @@ void handleButtonPress(TouchPoint point) {
             break;
 
         case Screen::HOLE_MAP:
-            if (point.y < HoleMap::top && point.x < 105)
+            if (point.y < HoleMap::top && point.x < 83)
                 changeScreen(Screen::RANGEFINDER);
             else
-                HoleMap::tap(point.x, point.y);
+                HoleMap::press(point.x, point.y);
 
             break;
 
@@ -425,12 +425,16 @@ void processTouch() {
                 calibrateTouch(rawX, rawY);
 
             handleButtonPress(point);
+        } else if (currentScreen == Screen::HOLE_MAP) {
+            TouchPoint point = calibrateTouch(rawX, rawY);
+            HoleMap::move(point.x, point.y);
         }
     }
     else {
 
-        if (currentTime - lastContactTime >=
-            RELEASE_TIME) {
+        if (touchActive && currentTime - lastContactTime >=
+            (currentScreen == Screen::HOLE_MAP ? 120UL : RELEASE_TIME)) {
+            if (currentScreen == Screen::HOLE_MAP) HoleMap::release();
 
             touchActive = false;
         }

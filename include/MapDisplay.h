@@ -3,6 +3,8 @@
 
 namespace HoleMap {
 void open(bool simulated);
-void tap(int x, int y);
+void press(int x, int y);
+void move(int x, int y);
+void release();
 void render(const GolfHole& hole, Coordinate player, bool valid);
 }
