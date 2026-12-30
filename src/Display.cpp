@@ -135,7 +135,11 @@ void drawButton(const Button& button) {
 // Draw Main Shot Tracker Screen
 // ========================================
 
-void drawShotTrackerScreen() {
+// ========================================
+// Draw Main Shot Tracker Screen
+// ========================================
+
+void drawShotTrackerScreen(bool simulationMode) {
 
     tft.fillScreen(COLOR_BACKGROUND);
 
@@ -145,12 +149,22 @@ void drawShotTrackerScreen() {
     tft.setCursor(12, 12);
     tft.print("SHOT TRACKER");
 
-    // Simulation indicator
-    tft.fillCircle(334, 19, 4, COLOR_YELLOW);
+    // Operating mode
+    if (simulationMode) {
 
-    tft.setTextColor(COLOR_YELLOW);
-    tft.setCursor(346, 12);
-    tft.print("SIMULATION");
+        tft.fillCircle(334, 19, 4, COLOR_YELLOW);
+
+        tft.setTextColor(COLOR_YELLOW);
+        tft.setCursor(346, 12);
+        tft.print("SIMULATION");
+
+    }
+    else {
+
+        tft.setTextColor(COLOR_WHITE);
+        tft.setCursor(369, 12);
+        tft.print("LIVE GPS");
+    }
 
     // Header separator
     tft.drawFastHLine(
@@ -166,14 +180,18 @@ void drawShotTrackerScreen() {
         COLOR_LIGHTGRAY
     );
 
-    // Draw controls
+    // Primary controls
     drawButton(MARK_BUTTON);
     drawButton(STOP_BUTTON);
     drawButton(CLEAR_BUTTON);
-    drawButton(MOVE_BUTTON);
-    drawButton(RESET_BUTTON);
-}
 
+    // Simulation controls
+    if (simulationMode) {
+
+        drawButton(MOVE_BUTTON);
+        drawButton(RESET_BUTTON);
+    }
+}
 // ========================================
 // Update Distance
 // ========================================
@@ -248,4 +266,75 @@ void updateTrackingStatus(ShotState state) {
 
             break;
     }
+}
+// ========================================
+// Display GPS Status
+// ========================================
+
+void updateGPSStatus(
+    bool validFix,
+    int satellites,
+    float hdop
+) {
+
+    // Clear GPS information area
+    tft.fillRect(
+        0, 255, 480, 65,
+        COLOR_BACKGROUND
+    );
+
+    // Separator
+    tft.drawFastHLine(
+        10, 258, 460, COLOR_GRAY
+    );
+
+    if (validFix) {
+
+        tft.fillCircle(22, 286, 5, COLOR_GREEN);
+
+        tft.setTextSize(2);
+        tft.setTextColor(COLOR_GREEN);
+        tft.setCursor(35, 279);
+        tft.print("GPS FIX");
+
+        tft.setTextColor(COLOR_WHITE);
+
+        tft.setCursor(160, 279);
+        tft.print("SATS: ");
+        tft.print(satellites);
+
+        tft.setCursor(310, 279);
+        tft.print("HDOP: ");
+        tft.print(hdop, 2);
+    }
+    else {
+
+        drawCenteredText(
+            "WAITING FOR GPS FIX",
+            240,
+            286,
+            2,
+            COLOR_YELLOW
+        );
+    }
+}
+
+// ========================================
+// Display Unavailable Distance
+// ========================================
+
+void displayNoDistance() {
+
+    tft.fillRect(
+        0, 45, 480, 76,
+        COLOR_BACKGROUND
+    );
+
+    drawCenteredText(
+        "---",
+        240,
+        83,
+        9,
+        COLOR_LIGHTGRAY
+    );
 }

@@ -41,10 +41,18 @@ void initializeDisplay();
 
 void drawButton(const Button& button);
 
-void drawShotTrackerScreen();
+void drawShotTrackerScreen(bool simulationMode);
 
 void updateDistance(double distanceYards);
 
 void updateTrackingStatus(ShotState state);
+
+void updateGPSStatus(
+    bool validFix,
+    int satellites,
+    float hdop
+);
+
+void displayNoDistance();
 
 #endif
