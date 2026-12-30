@@ -55,9 +55,9 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps test-battery
+test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps test-bat
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests gps_sweep
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests gps_sweep
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -142,3 +142,10 @@ battery_tests: test/test_battery/test_battery.cpp include/Battery.h Makefile
 
 test-battery: battery_tests
 	./battery_tests
+
+LOG_SOURCES := src/FieldLog.cpp src/LogRow.cpp test/test_logger/test_logger.cpp
+logger_tests: $(LOG_SOURCES) include/FieldLog.h include/Battery.h include/GpsFilter.h include/Coordinate.h $(wildcard test/test_logger/stubs/*.h) Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -Itest/test_logger/stubs $(LOG_SOURCES) -o $@
+
+test-logger: logger_tests
+	python3 test/test_logger/roundtrip.py

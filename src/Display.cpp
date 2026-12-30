@@ -64,13 +64,17 @@ const Button RESET_BUTTON = {
 // Navigation Buttons
 // ========================================
 
+const Button LOG_BUTTON = {
+    160, 252, 152, 56, "START LOG", COLOR_GRAY
+};
+
 const Button MAP_BUTTON = {
-    12, 252, 222, 56,
+    10, 252, 142, 56,
     "HOLE MAP", COLOR_BLUE
 };
 
 const Button TRACK_SHOT_BUTTON = {
-    246, 252, 222, 56,
+    320, 252, 150, 56,
     "TRACK SHOT", COLOR_DARKGREEN
 };
 
@@ -619,4 +623,26 @@ void updateHomeBattery(const Battery::Reading& reading) {
     char label[20];
     snprintf(label, sizeof label, "%3u%% %u.%02uV", reading.percent, cv/100, cv%100);
     tft.print(label);
+}
+
+void drawLogButton(FieldLog::State state, unsigned rows) {
+    Button button = LOG_BUTTON;
+    char label[24];
+    using S = FieldLog::State;
+    switch (state) {
+        case S::Recording:
+            snprintf(label,sizeof label,"STOP %u",rows);
+            button.label = label;
+            button.color = COLOR_RED;
+            break;
+        case S::Saved:
+            snprintf(label,sizeof label,"SAVED %u",rows);
+            button.label = label;
+            button.color = COLOR_DARKGREEN;
+            break;
+        case S::Full: button.label = "FLASH FULL"; button.color = COLOR_RED; break;
+        case S::Error: button.label = "LOG ERROR"; button.color = COLOR_RED; break;
+        default: break;
+    }
+    drawButton(button);
 }

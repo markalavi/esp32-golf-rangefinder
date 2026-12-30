@@ -56,6 +56,7 @@ Adafruit_TSC2007 touch;
 // ========================================
 
 ShotTracker tracker;
+FieldLog::Recorder logger;
 Battery::Monitor battery;
 bool batteryDirty = true;
 
@@ -213,10 +214,25 @@ void readGPS() {
         {GPS.latitude_fixed / 1e7, GPS.longitude_fixed / 1e7},
         complete && GPS.fixquality > 0, GPS.satellites, GPS.HDOP, utcMs
     };
-    if (gpsFilter.push(sample, millis()) == GpsFilter::Result::Accepted) {
+    const uint32_t now = millis();
+    const auto result = gpsFilter.push(sample, now);
+    const bool accepted = result == GpsFilter::Result::Accepted;
+    if (accepted) {
         currentPosition = gpsFilter.position();
         updateCalculations();
     }
+    logger.append(now, {"gps",FieldLog::resultName(result),&sample,
+                         accepted ? &currentPosition : nullptr,battery.reading});
+}
+
+void serviceLog() {
+    const uint32_t now = millis();
+    if (SIMULATION_MODE && logger.due(now,1000)) {
+        logger.append(now, {"sim","simulated",nullptr,&currentPosition,battery.reading});
+    } else if (!SIMULATION_MODE && logger.due(now,2500)) {
+        logger.append(now, {"gps","no_data",nullptr,nullptr,battery.reading});
+    }
+    FieldLog::serviceUsb(logger);
 }
 
 // ========================================
@@ -280,7 +296,10 @@ bool buttonPressed(
 
 void handleRangefinderInput(TouchPoint point) {
 
-    if (buttonPressed(point, MAP_BUTTON)) {
+    if (buttonPressed(point, LOG_BUTTON)) {
+        if (logger.active()) logger.stop();
+        else logger.start(millis());
+    } else if (buttonPressed(point, MAP_BUTTON)) {
         changeScreen(Screen::HOLE_MAP);
     } else if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
 
@@ -456,6 +475,19 @@ void processTouch() {
 // ========================================
 
 void refreshRangefinder() {
+    static FieldLog::State shown = FieldLog::State::Idle;
+    static unsigned count = 0;
+    static uint32_t savedAt = 0;
+    if (logger.state == FieldLog::State::Saved && shown != logger.state)
+        savedAt = millis();
+    if (logger.state == FieldLog::State::Saved && millis() - savedAt >= 3000)
+        logger.state = FieldLog::State::Idle;
+    if (firstRender || shown != logger.state || count != logger.rows) {
+        shown = logger.state;
+        count = logger.rows;
+        drawLogButton(shown,count);
+    }
+
     if (firstRender || batteryDirty) {
         updateHomeBattery(battery.reading);
         batteryDirty = false;
@@ -767,6 +799,7 @@ void loop() {
 
     processTouch();
     pollBattery();
+    serviceLog();
 
     refreshDisplay();
 

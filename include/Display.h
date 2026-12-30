@@ -50,6 +50,9 @@ extern const Button RESET_BUTTON;
 // Navigation Buttons
 // ========================================
 
+#include "FieldLog.h"
+extern const Button LOG_BUTTON;
+void drawLogButton(FieldLog::State state, unsigned rows);
 extern const Button MAP_BUTTON;
 extern const Button TRACK_SHOT_BUTTON;
 extern const Button BACK_BUTTON;
