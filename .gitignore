@@ -22,3 +22,6 @@ golf_course_tests
 *.log
 gps_logs/
 map_tests
+
+# Python tool cache
+__pycache__/

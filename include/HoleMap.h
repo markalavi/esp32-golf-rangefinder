@@ -4,7 +4,7 @@
 // Pixels relative to the map panel. +x points down the hole, +y to the right.
 namespace HoleMap {
 struct Pixel { double x, y; };
-constexpr int left = 47, centerX = 427, axisY = 98;
+constexpr int left = 68, centerX = 448, axisY = 98;
 constexpr int top = 48, height = 188;
 
 class Projection {

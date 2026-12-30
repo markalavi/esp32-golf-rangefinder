@@ -99,8 +99,15 @@ clean:
 	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
-map_tests: $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h Makefile
+map_tests: $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(MAP_SOURCES) -o map_tests
 
 test-map: map_tests
 	./map_tests
+
+.PHONY: course-data check-course
+course-data:
+	python3 tools/import_hole.py
+
+check-course:
+	python3 tools/import_hole.py --check

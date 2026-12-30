@@ -1,5 +1,6 @@
 #include "MapDisplay.h"
 #include "Display.h"
+#include "CourseLayer.h"
 #include <cmath>
 #include <cstdio>
 
@@ -8,7 +9,7 @@ extern Adafruit_HX8357 tft; // Existing SPI display in Display.cpp
 namespace HoleMap {
 namespace {
 constexpr uint16_t bg=0x0841, white=0xffff, mint=0xa7ef, yellow=0xff04;
-constexpr uint16_t rough=0x01e7, fringe=0x032a, grass=0x044d;
+constexpr uint16_t rough=0x0985;
 constexpr int stripH=47;
 static_assert(height % stripH == 0, "Use full strips");
 Pixel cursor={centerX,axisY};
@@ -22,22 +23,17 @@ void label(int x,int y,int size,uint16_t color,const char* s) {
     tft.print(s);
 }
 
-// Artistic context only. These shapes never supply distance inputs.
-struct Slice {int x,y,r;};
-const Slice fairway[]={
-    {132,91,4},{139,91,16},{156,92,23},{184,92,21},
-    {219,94,16},{249,93,17},{276,96,21},{302,99,20},
-    {334,103,22},{359,103,19},{377,100,14},{385,99,3}
-};
-void turf(Adafruit_GFX& g,int y,int margin,uint16_t color) {
-    for (unsigned i=1; i<sizeof(fairway)/sizeof(fairway[0]); ++i) {
-        Slice a=fairway[i-1], b=fairway[i];
-        for (int x=a.x;x<b.x;++x) {
-            int mid=a.y+(x-a.x)*(b.y-a.y)/(b.x-a.x);
-            int r=a.r+(x-a.x)*(b.r-a.r)/(b.x-a.x)+margin;
-            g.drawFastVLine(x,y+mid-r,2*r+1,color);
-        }
+uint16_t terrainColor(CourseArt::Kind layer) {
+    using CourseArt::Kind;
+    switch(layer) {
+        case Kind::tee: return 0xe777;
+        case Kind::fairway: return 0x3ccc;
+        case Kind::apron: return 0x34ed;
+        case Kind::green: return 0xa6ee;
+        case Kind::bunker: return 0xff13;
+        case Kind::water: return 0x4cfb;
     }
+    return rough;
 }
 void dashed(Adafruit_GFX& g,int x,int y,int u,int v,uint16_t color) {
     int steps=(int)std::hypot(double(u-x),double(v-y));
@@ -63,20 +59,21 @@ void drawMap(const Projection& proj,const GolfHole& h,int px,int py,bool inside)
         g.setTextSize(1);
         g.setTextColor(mint);
         g.setCursor(12,y+10);
-        g.print("WHITE TEE > GREEN    /    SCHEMATIC");
-        turf(g,y,12,fringe);
-        turf(g,y,0,grass);
-        g.fillRoundRect(left-9,y+axisY-5,18,10,3,white);
-        g.fillCircle(centerX,y+axisY,19,fringe);
-        g.fillCircle(centerX,y+axisY,14,0x66ae);
+        g.print("JONES CREEK  /  GREEN OUTLINE APPROX.");
+        static const CourseArt::Layer layer(proj);
+        layer.draw(offset,offset+stripH,[&](CourseArt::Kind k,int x0,int x1,int row) {
+            g.drawFastHLine(x0,row-offset,x1-x0+1,terrainColor(k));
+        });
         for(int dist=100;dist<=300;dist+=100) {
             int dx=centerX-int(std::lround(dist*proj.pixelsPerYard()));
             g.drawFastVLine(dx,y+137,5,mint);
             g.setCursor(dx-9,y+147);
             g.print(dist);
         }
-        g.setCursor(180,y+167);
+        g.setCursor(181,y+160);
         g.print("YARDS TO GREEN CENTER");
+        g.setCursor(12,y+177);
+        g.print("(c) OpenStreetMap contributors | openstreetmap.org/copyright");
         if(selected) dashed(g,tx,y+ty,centerX,y+axisY,yellow);
         if(inside) dashed(g,px,y+py,tx,y+ty,white);
         g.fillCircle(std::lround(front.x),y+std::lround(front.y),2,white);
@@ -86,10 +83,13 @@ void drawMap(const Projection& proj,const GolfHole& h,int px,int py,bool inside)
                        centerX,y+axisY-17,0xf986);
         g.fillCircle(centerX,y+axisY,3,bg);
         if(inside) {
-            g.fillCircle(px,y+py,7,white);
-            g.fillCircle(px,y+py,5,0x125f);
+            g.fillCircle(px,y+py,9,bg);
+            g.fillCircle(px,y+py,8,white);
+            g.fillCircle(px,y+py,6,0x125f);
         }
         if(selected) {
+            g.drawCircle(tx,y+ty,10,bg);
+            g.drawCircle(tx,y+ty,7,bg);
             g.drawCircle(tx,y+ty,9,yellow);
             g.drawCircle(tx,y+ty,8,yellow);
             g.drawFastHLine(tx-13,y+ty,27,yellow);
