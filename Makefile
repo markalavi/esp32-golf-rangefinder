@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests gps_sweep
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -125,3 +125,14 @@ gps_tests: $(GPS_SOURCES) include/Coordinate.h include/Distance.h include/GpsFil
 
 test-gps: gps_tests
 	./gps_tests
+
+.PHONY: tune-gps
+tune-gps: gps_sweep
+	./gps_sweep
+
+gps_sweep: tools/gps_sweep.cpp src/GpsFilter.cpp src/Distance.cpp include/GpsFilter.h include/Distance.h include/Coordinate.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -O2 tools/gps_sweep.cpp src/GpsFilter.cpp src/Distance.cpp -o $@
+
+.PHONY: tune-stops
+tune-stops: gps_sweep
+	./gps_sweep --stops

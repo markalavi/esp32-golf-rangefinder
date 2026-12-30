@@ -28,3 +28,4 @@ __pycache__/
 
 hazard_tests
 gps_tests
+gps_sweep

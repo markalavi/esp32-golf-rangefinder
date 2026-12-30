@@ -62,7 +62,7 @@ GpsFilter::Result GpsFilter::push(const GpsSample& s, uint32_t now) {
     // Average the first pair. Subsequently reduce the time constant as
     // displacement grows, so small jitter is damped and movement catches up.
     const double offsetM = meters(estimate, s.position);
-    const double tau = offsetM < 2.5 ? 3.0 : 0.65;
+    const double tau = offsetM < tuning.switchMeters ? tuning.slowSeconds : tuning.fastSeconds;
     const double alpha = ready ? 1.0 - std::exp(-seconds / tau) : 0.5;
     estimate.latitude += alpha * (s.position.latitude - estimate.latitude);
     estimate.longitude += alpha * std::remainder(s.position.longitude - estimate.longitude, 360.0);

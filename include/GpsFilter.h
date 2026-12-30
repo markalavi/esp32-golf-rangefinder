@@ -10,14 +10,24 @@ struct GpsSample {
     uint32_t utcMs;  // Receiver time of day, independent of millis().
 };
 
+// Positive time constants in seconds and crossover distance in meters.
+struct GpsTuning {
+    double slowSeconds = 5.0;
+    double fastSeconds = 0.65;
+    double switchMeters = 2.5;
+};
+
 class GpsFilter {
 public:
+    GpsFilter() = default;
+    explicit GpsFilter(GpsTuning settings) : tuning(settings) {}
     enum class Result { Waiting, Accepted, PoorQuality, Jump, Duplicate };
     Result push(const GpsSample& sample, uint32_t now);
     bool valid(uint32_t now) const;
     Coordinate position() const { return estimate; }
 
 private:
+    GpsTuning tuning{};
     bool seeded = false;
     bool ready = false;
     bool seenTime = false;
