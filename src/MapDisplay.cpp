@@ -1,4 +1,5 @@
 #include "MapDisplay.h"
+#include "Hazard.h"
 #include "Display.h"
 #include "CourseLayer.h"
 #include <cmath>
@@ -13,8 +14,8 @@ constexpr uint16_t rough=0x0985;
 constexpr int stripH=47;
 static_assert(height % stripH == 0, "Use full strips");
 Pixel cursor={centerX,axisY};
-bool selected=false, dirty=true, lastValid=false;
-int lastX=0, lastY=0, lastDistance=-1;
+bool selected=false, dirty=true;
+
 
 void label(int x,int y,int size,uint16_t color,const char* s) {
     tft.setTextColor(color);
@@ -44,6 +45,25 @@ void dashed(Adafruit_GFX& g,int x,int y,int u,int v,uint16_t color) {
     }
 }
 Camera camera;
+constexpr int bunkerX=365;
+constexpr uint16_t sand=0xff13, orange=0xfc40;
+bool bunkerSelected=false, bunkerAvailable=false;
+Pixel bunkerAim{};
+Hazard::Reading hazard;
+
+// Project entry and exit only for drawing. Yardages never use screen pixels.
+void hazardMarks(Adafruit_GFX& g,int y) {
+    if(!hazard.hit) return;
+    Pixel a=camera.screen(hazard.entry), b=camera.screen(hazard.exit);
+    int x1=std::lround(a.x), y1=std::lround(a.y)+y;
+    int x2=std::lround(b.x), y2=std::lround(b.y)+y;
+    for(int offset=-1;offset<=1;++offset)
+        g.drawLine(x1,y1+offset,x2,y2+offset,orange);
+    g.fillCircle(x1,y1,4,bg);
+    g.fillCircle(x1,y1,3,white);
+    g.fillCircle(x2,y2,4,bg);
+    g.fillCircle(x2,y2,3,orange);
+}
 Gesture finger;
 bool simulation=false;
 bool headerDirty=true, dirtyFooter=true;
@@ -113,6 +133,7 @@ void drawMap(const Projection& proj,const GolfHole& h,Pixel player,bool onHole) 
             g.drawFastVLine(tx,y+ty-13,27,yellow);
         }
 
+        hazardMarks(g,y);
         if(camera.zoom==1) {
             g.setCursor(12,y+9);
             g.print("JONES CREEK");
@@ -157,7 +178,8 @@ void open(bool simulated) {
 void press(int x,int y) {
     if(y<top) {
         if(x>=centerButtonX) {
-            selected=false;
+            selected=bunkerSelected=false;
+            dirtyFooter=true;
             cursor=greenPoint;
             camera.automatic=true;
         } else if(x>=autoX) {
@@ -168,6 +190,11 @@ void press(int x,int y) {
         dirty=headerDirty=true;
     } else if(y<top+mapRows) {
         finger.begin({double(x),double(y-top)},camera);
+    } else if(y>=240 && x>=bunkerX && bunkerAvailable) {
+        // A reproducible aim inside the sand without requiring a precise tap.
+        selected=bunkerSelected=!bunkerSelected;
+        cursor=selected?bunkerAim:greenPoint;
+        dirtyFooter=dirty=true;
     }
 }
 void move(int x,int y) {
@@ -178,9 +205,54 @@ void move(int x,int y) {
 }
 void release() {
     if(finger.end(cursor)) {
+        bunkerSelected=false;
+        dirtyFooter=true;
         selected=true;
         dirty=true;
     }
+}
+
+namespace {
+void metric(int x,const char* title,int value,uint16_t color) {
+    label(x,244,2,color,title);
+    char number[18];
+    if(value<0) snprintf(number,sizeof number,"---");
+    else snprintf(number,sizeof number,"%d",value);
+    label(x,266,value>9999?2:3,color,number);
+}
+void footer(bool valid,bool onHole,bool inside,bool visible,int distance,int remaining) {
+    tft.fillRect(0,236,480,84,bg);
+    if(bunkerAvailable) {
+        tft.fillRoundRect(bunkerX,244,110,66,7,bunkerSelected?0x19ea:0x4208);
+        label(384,269,2,bunkerSelected?white:sand,bunkerSelected?"CENTER":"BUNKER");
+    }
+    char note[64];
+    const char* name=hazard.type==Hazard::Type::Sand?"BUNKER":"WATER";
+    if(hazard.hit) {
+        metric(8,selected?"TARGET":"CENTER",distance,white);
+        metric(124,"FRONT",int(std::floor(hazard.front)),white);
+        metric(242,"CARRY",int(std::ceil(hazard.carry)),orange);
+        const char* flag=hazard.front==0?"AT/IN":(hazard.covered<2?"EDGE":"");
+        snprintf(note,sizeof note,"%s %s  /  EST YD",name,flag);
+        label(8,296,1,sand,note);
+        if(selected) {
+            snprintf(note,sizeof note,"TARGET TO CENTER %d YD",remaining);
+            label(195,296,1,mint,note);
+        }
+    } else {
+        metric(8,selected?"TO TARGET":"TO CENTER",distance,white);
+        if(selected) metric(185,"TO CENTER",remaining,mint);
+        else {
+            label(178,246,2,mint,"TAP TO AIM");
+            label(178,273,1,white,camera.zoom==1?"Use + to zoom":"Drag to pan");
+        }
+        label(8,296,1,mint,"DISTANCES IN YARDS");
+    }
+    if(!valid) label(8,308,1,yellow,"NO GPS FIX");
+    else if(!inside) label(8,308,1,yellow,onHole?"PLAYER OFF VIEW - AUTO":"PLAYER OFF MAP");
+    else if(hazard.hit && hazard.covered<2) label(8,308,1,yellow,"NARROW CROSSING - VERIFY");
+    if(!visible) label(195,308,1,yellow,selected?"TARGET OFF VIEW":"CENTER OFF VIEW");
+}
 }
 
 void render(const GolfHole& h,Coordinate player,bool valid) {
@@ -199,41 +271,33 @@ void render(const GolfHole& h,Coordinate player,bool valid) {
     Pixel p=camera.screen(world);
     const bool onHole=valid && Camera::visible(world);
     const bool inside=onHole && Camera::visible(p);
-    const int px=onHole?rounded(p.x):-1,py=onHole?rounded(p.y):-1;
+
     Coordinate target=selected?proj.unproject(cursor):h.green.center;
-    const int d=valid?rounded(yards(player,target)):-1;
-    const bool moved=px!=lastX || py!=lastY;
-    if(!dirty && !moved && valid==lastValid && d==lastDistance) return;
-    if(dirty || moved || valid!=lastValid) drawMap(proj,h,p,onHole);
-    // Pan frames only need a footer redraw if distances or hints changed.
-    static bool wasInside=false, wasTargetVisible=false, wasSelected=false;
-    static int priorZoom=0, priorLeg=-1;
+    // Recompute only on position, aim or fix changes. A subpixel GPS change
+    // can move a line on or off the lip, even when rounded yardages agree.
+    static bool initialized=false, hadFix=false;
+    static Pixel priorOrigin{}, priorAim{};
+    if(!initialized) bunkerAvailable=Hazard::bunkerPoint(proj,bunkerAim);
+    bool changed=!initialized || valid!=hadFix ||
+        priorOrigin.x!=world.x || priorOrigin.y!=world.y ||
+        priorAim.x!=cursor.x || priorAim.y!=cursor.y;
+    initialized=true;
+    if(!dirty && !changed) return;
+    if(changed) {
+        hazard=onHole?Hazard::measure(proj,world,cursor):Hazard::Reading{};
+        priorOrigin=world; priorAim=cursor; hadFix=valid;
+    }
+    drawMap(proj,h,p,onHole);
     const bool targetVisible=Camera::visible(camera.screen(cursor));
-    const int leg=selected?rounded(yards(target,h.green.center)):-1;
-    if (!dirtyFooter && d==lastDistance && leg==priorLeg && inside==wasInside &&
-        targetVisible==wasTargetVisible && selected==wasSelected && camera.zoom==priorZoom) {
-        lastX=px; lastY=py; lastValid=valid; dirty=false;
-        return;
+    static bool oldInside=false, oldVisible=false;
+    static int footerZoom=0;
+    if(changed || dirtyFooter || inside!=oldInside || oldVisible!=targetVisible ||
+       camera.zoom!=footerZoom) {
+        const int d=valid?rounded(yards(player,target)):-1;
+        const int leg=selected?rounded(yards(target,h.green.center)):-1;
+        footer(valid,onHole,inside,targetVisible,d,leg);
+        oldInside=inside; oldVisible=targetVisible; footerZoom=camera.zoom;
     }
-    dirtyFooter=false;
-    wasInside=inside; wasTargetVisible=targetVisible; wasSelected=selected;
-    priorZoom=camera.zoom; priorLeg=leg;
-    tft.fillRect(0,236,480,84,bg);
-    label(12,245,2,white,selected?"TO TARGET":"TO CENTER");
-    label(254,245,2,mint,selected?"TARGET TO CENTER":"TAP TO MEASURE");
-    char buf[32];
-    if(!valid) label(12,278,2,yellow,"NO GPS FIX");
-    else {
-        snprintf(buf,sizeof buf,"%d yd",d);
-        label(12,272,d>99999?2:3,white,buf);
-        if(!inside) label(12,306,1,yellow,onHole?"PLAYER OFF VIEW - USE AUTO":"PLAYER OFF MAP");
-    }
-    if(selected) {
-        snprintf(buf,sizeof buf,"%d yd",leg);
-        label(254,272,3,yellow,buf);
-    } else label(254,279,1,white,camera.zoom==1?"Use + to zoom in":"Drag to pan");
-    if(!targetVisible)
-        label(254,306,1,yellow,selected?"TARGET OFF VIEW":"CENTER OFF VIEW");
-    lastX=px; lastY=py; lastDistance=d; lastValid=valid; dirty=false;
+    dirtyFooter=dirty=false;
 }
 }

@@ -36,3 +36,17 @@ AUTO starts enabled. The camera switches to 2× at 220 yards and 4× at 95 yards
 ## Limits
 
 The tee and three green coordinates come from manually selected map points. The fairway and bunker are mapped OSM features. The green outline is provisional. See data/hole8/README.md. The flag is not a daily pin location. At 1x map scale is about 1.28 yards per pixel, so a 5-pixel touch offset can shift the target by about 6.4 yards even before GPS error. The map layer is fixed to Hole 8. A future accurately drawn outline needs georeferenced points along each boundary.
+
+## Hazard distances
+
+The map checks the straight line from the player to green center or to the selected target. A tap short of a hazard leaves the normal yardages in place. A tap inside a hazard extends the calculation to its far edge along the same line. The second leg to green center is displayed separately and is never included in this check.
+
+FRONT is the distance to the first entry rounded down. CARRY is the distance to the far edge rounded up. Both are measured from the player in yards. White and orange dots mark the two crossings and can overlap at low zoom. The nearest crossed mapped bunker or water polygon wins. Hole 8 currently has one bunker and no mapped water. AT/IN means the line starts in the hazard or enters immediately. EDGE flags less than two yards through the polygon. This threshold is a visual warning only. These estimates include no safety margin, elevation correction or ball flight model.
+
+### Simulation check
+
+1. From a fresh boot open HOLE MAP. Look for CENTER 487, FRONT 467 and CARRY 468 with an EDGE warning.
+2. Tap BUNKER for a repeatable aim inside the bunker. Expect FRONT 462 and CARRY 473. Tap CENTER to restore the center line.
+3. Tap the fairway halfway to the green. The hazard numbers should disappear.
+4. From the initial tee position use + MOVE 33 times in TRACK SHOT. Reopen the map and select BUNKER. Expect TARGET 66, FRONT 61 and CARRY 72. Zoom and pan to verify the numbers remain stable.
+5. Run make test-hazard for the geometry and course checks. Rerun after importing new course geometry. Updated polygons can change these expected readings.

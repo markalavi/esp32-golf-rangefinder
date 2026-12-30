@@ -55,9 +55,9 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map
+test: test-distance test-shot test-course test-map test-hazard
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -111,3 +111,10 @@ course-data:
 
 check-course:
 	python3 tools/import_hole.py --check
+
+HAZARD_SOURCES := src/Hazard.cpp src/HoleMap.cpp src/Distance.cpp test/test_hazard/test_hazard.cpp
+hazard_tests: $(HAZARD_SOURCES) $(COURSE_HEADERS) include/Hazard.h include/HoleMap.h include/courses/Jones8Geometry.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(HAZARD_SOURCES) -o $@
+
+test-hazard: hazard_tests
+	./hazard_tests
