@@ -8,15 +8,14 @@
 #include "ShotTracker.h"
 #include "TouchInput.h"
 #include "Display.h"
+#include "GolfCourse.h"
+#include "courses/JonesCreek.h"
 
 // ========================================
 // Operating Mode
 // ========================================
 
-// true  = Simulated GPS
-// false = Physical GPS receiver
-
-constexpr bool SIMULATION_MODE = false;
+constexpr bool SIMULATION_MODE = true;
 
 // ========================================
 // Hardware Configuration
@@ -35,13 +34,12 @@ constexpr unsigned long GPS_TIMEOUT = 3500;
 constexpr unsigned long STATUS_INTERVAL = 1000;
 
 // ========================================
-// Simulation Configuration
+// Golf Course Configuration
 // ========================================
 
-constexpr Coordinate SIM_START = {
-    33.550000,
-    -82.100000
-};
+constexpr GolfHole currentHole = JonesCreek::HOLE_8;
+
+constexpr Coordinate SIM_START = currentHole.whiteTee;
 
 constexpr double SIM_STEP = 0.0001;
 
@@ -59,6 +57,12 @@ Adafruit_TSC2007 touch;
 ShotTracker tracker;
 
 Coordinate currentPosition = {0.0, 0.0};
+
+GreenDistances greenDistances = {
+    0.0, 0.0, 0.0
+};
+
+Screen currentScreen = Screen::RANGEFINDER;
 
 // ========================================
 // GPS State
@@ -84,13 +88,17 @@ unsigned long lastContactTime = 0;
 // Display State
 // ========================================
 
-long previousDistanceTenths = -1;
-
-ShotState previousState = ShotState::IDLE;
-
 bool firstRender = true;
 bool previousGPSValid = false;
 bool distanceHidden = false;
+
+long previousDistanceTenths = -1;
+
+long previousFront = -1;
+long previousCenter = -1;
+long previousBack = -1;
+
+ShotState previousState = ShotState::IDLE;
 
 // ========================================
 // Check GPS Validity
@@ -108,6 +116,26 @@ bool hasValidGPS() {
 }
 
 // ========================================
+// Update All Distance Calculations
+// ========================================
+
+void updateCalculations() {
+
+    if (!hasValidGPS()) {
+        return;
+    }
+
+    // Calculate green yardages
+    greenDistances = calculateGreenDistances(
+        currentPosition,
+        currentHole
+    );
+
+    // Update active shot measurement
+    updateShot(tracker, currentPosition);
+}
+
+// ========================================
 // Initialize GPS
 // ========================================
 
@@ -117,6 +145,8 @@ void initializeGPS() {
 
         currentPosition = SIM_START;
 
+        updateCalculations();
+
         Serial.println("Simulation mode enabled.");
 
         return;
@@ -124,10 +154,8 @@ void initializeGPS() {
 
     GPS.begin(GPS_ADDRESS);
 
-    // Request position and navigation messages
     GPS.sendCommand(PMTK_SET_NMEA_OUTPUT_RMCGGA);
 
-    // Request one update per second
     GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);
 
     Serial.println("GPS initialization requested.");
@@ -151,17 +179,14 @@ void readGPS() {
 
     char* sentence = GPS.lastNMEA();
 
-    // Identify GGA position messages
     bool isGGA =
         strncmp(sentence, "$GNGGA,", 7) == 0 ||
         strncmp(sentence, "$GPGGA,", 7) == 0;
 
-    // Parse incoming message
     if (!GPS.parse(sentence)) {
         return;
     }
 
-    // Only refresh position from GGA messages
     if (isGGA) {
 
         receivedGPSData = true;
@@ -178,9 +203,41 @@ void readGPS() {
             currentPosition.longitude =
                 GPS.longitudeDegrees;
 
-            // Update distance with fresh position
-            updateShot(tracker, currentPosition);
+            updateCalculations();
         }
+    }
+}
+
+// ========================================
+// Change Application Screen
+// ========================================
+
+void changeScreen(Screen newScreen) {
+
+    currentScreen = newScreen;
+
+    firstRender = true;
+
+    distanceHidden = false;
+
+    switch (currentScreen) {
+
+        case Screen::RANGEFINDER:
+
+            drawRangefinderScreen(
+                JonesCreek::COURSE_NAME,
+                currentHole
+            );
+
+            break;
+
+        case Screen::SHOT_TRACKER:
+
+            drawShotTrackerScreen(
+                SIMULATION_MODE
+            );
+
+            break;
     }
 }
 
@@ -203,13 +260,35 @@ bool buttonPressed(
 }
 
 // ========================================
-// Handle Touchscreen Commands
+// Handle Home Screen Input
 // ========================================
 
-void handleButtonPress(TouchPoint point) {
+void handleRangefinderInput(TouchPoint point) {
+
+    if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
+
+        changeScreen(Screen::SHOT_TRACKER);
+
+        Serial.println("Opening shot tracker.");
+    }
+}
+
+// ========================================
+// Handle Shot Tracker Input
+// ========================================
+
+void handleShotTrackerInput(TouchPoint point) {
+
+    // BACK
+    if (buttonPressed(point, BACK_BUTTON)) {
+
+        changeScreen(Screen::RANGEFINDER);
+
+        Serial.println("Returning to rangefinder.");
+    }
 
     // MARK
-    if (buttonPressed(point, MARK_BUTTON)) {
+    else if (buttonPressed(point, MARK_BUTTON)) {
 
         if (hasValidGPS()) {
 
@@ -219,7 +298,7 @@ void handleButtonPress(TouchPoint point) {
         }
         else {
 
-            Serial.println("Cannot mark: GPS unavailable.");
+            Serial.println("GPS unavailable.");
         }
     }
 
@@ -235,10 +314,6 @@ void handleButtonPress(TouchPoint point) {
 
             Serial.println("Shot stopped.");
         }
-        else {
-
-            Serial.println("No active shot or GPS unavailable.");
-        }
     }
 
     // CLEAR
@@ -253,11 +328,11 @@ void handleButtonPress(TouchPoint point) {
     else if (SIMULATION_MODE &&
              buttonPressed(point, MOVE_BUTTON)) {
 
-        currentPosition.latitude += SIM_STEP;
+        currentPosition.latitude -= SIM_STEP;
 
-        updateShot(tracker, currentPosition);
+        updateCalculations();
 
-        Serial.println("Simulated movement.");
+        Serial.println("Simulated movement south.");
     }
 
     // RESET SIMULATED GPS
@@ -266,9 +341,31 @@ void handleButtonPress(TouchPoint point) {
 
         currentPosition = SIM_START;
 
-        updateShot(tracker, currentPosition);
+        updateCalculations();
 
         Serial.println("Simulated GPS reset.");
+    }
+}
+
+// ========================================
+// Route Input Based on Current Screen
+// ========================================
+
+void handleButtonPress(TouchPoint point) {
+
+    switch (currentScreen) {
+
+        case Screen::RANGEFINDER:
+
+            handleRangefinderInput(point);
+
+            break;
+
+        case Screen::SHOT_TRACKER:
+
+            handleShotTrackerInput(point);
+
+            break;
     }
 }
 
@@ -284,7 +381,9 @@ void processTouch() {
 
     unsigned long currentTime = millis();
 
-    if (currentTime - previousTouchTime < TOUCH_INTERVAL) {
+    if (currentTime - previousTouchTime <
+        TOUCH_INTERVAL) {
+
         return;
     }
 
@@ -315,7 +414,8 @@ void processTouch() {
     }
     else {
 
-        if (currentTime - lastContactTime >= RELEASE_TIME) {
+        if (currentTime - lastContactTime >=
+            RELEASE_TIME) {
 
             touchActive = false;
         }
@@ -323,16 +423,76 @@ void processTouch() {
 }
 
 // ========================================
-// Refresh Display
+// Refresh Rangefinder Screen
 // ========================================
 
-void refreshDisplay() {
+void refreshRangefinder() {
+
+    bool gpsValid = hasValidGPS();
+
+    unsigned long currentTime = millis();
+
+    if (gpsValid) {
+
+        long front = std::lround(greenDistances.front);
+        long center = std::lround(greenDistances.center);
+        long back = std::lround(greenDistances.back);
+
+        if (firstRender ||
+            distanceHidden ||
+            front != previousFront ||
+            center != previousCenter ||
+            back != previousBack) {
+
+            updateGreenDistances(greenDistances);
+
+            previousFront = front;
+            previousCenter = center;
+            previousBack = back;
+
+            distanceHidden = false;
+        }
+    }
+    else {
+
+        if (firstRender || !distanceHidden) {
+
+            displayNoGreenDistances();
+
+            distanceHidden = true;
+        }
+    }
+
+    // Update GPS information
+    if (firstRender ||
+        gpsValid != previousGPSValid ||
+        (!SIMULATION_MODE &&
+         currentTime - previousStatusTime >=
+         STATUS_INTERVAL)) {
+
+        previousStatusTime = currentTime;
+
+        updateHomeGPS(
+            SIMULATION_MODE,
+            gpsValid,
+            GPS.satellites,
+            GPS.HDOP
+        );
+
+        previousGPSValid = gpsValid;
+    }
+}
+
+// ========================================
+// Refresh Shot Tracker Screen
+// ========================================
+
+void refreshShotTracker() {
 
     unsigned long currentTime = millis();
 
     bool gpsValid = hasValidGPS();
 
-    // Hide stale distance during active tracking
     bool hideDistance =
         tracker.state == ShotState::TRACKING &&
         !gpsValid;
@@ -353,18 +513,21 @@ void refreshDisplay() {
 
         if (firstRender ||
             distanceHidden ||
-            currentDistanceTenths != previousDistanceTenths) {
+            currentDistanceTenths !=
+            previousDistanceTenths) {
 
             updateDistance(tracker.distanceYards);
 
-            previousDistanceTenths = currentDistanceTenths;
+            previousDistanceTenths =
+                currentDistanceTenths;
 
             distanceHidden = false;
         }
     }
 
-    // Update tracking status
-    if (firstRender || tracker.state != previousState) {
+    // Update tracking state
+    if (firstRender ||
+        tracker.state != previousState) {
 
         updateTrackingStatus(tracker.state);
 
@@ -375,7 +538,8 @@ void refreshDisplay() {
     if (!SIMULATION_MODE &&
         (firstRender ||
          gpsValid != previousGPSValid ||
-         currentTime - previousStatusTime >= STATUS_INTERVAL)) {
+         currentTime - previousStatusTime >=
+         STATUS_INTERVAL)) {
 
         previousStatusTime = currentTime;
 
@@ -386,6 +550,28 @@ void refreshDisplay() {
         );
 
         previousGPSValid = gpsValid;
+    }
+}
+
+// ========================================
+// Refresh Current Screen
+// ========================================
+
+void refreshDisplay() {
+
+    switch (currentScreen) {
+
+        case Screen::RANGEFINDER:
+
+            refreshRangefinder();
+
+            break;
+
+        case Screen::SHOT_TRACKER:
+
+            refreshShotTracker();
+
+            break;
     }
 
     firstRender = false;
@@ -401,9 +587,7 @@ void printGPSDiagnostics() {
 
     unsigned long currentTime = millis();
 
-    if (SIMULATION_MODE ||
-        currentTime - previousPrintTime < 1000) {
-
+    if (currentTime - previousPrintTime < 1000) {
         return;
     }
 
@@ -411,61 +595,74 @@ void printGPSDiagnostics() {
 
     if (hasValidGPS()) {
 
-        Serial.print("Latitude: ");
-        Serial.print(currentPosition.latitude, 6);
+        Serial.print("Front: ");
+        Serial.print(greenDistances.front, 1);
 
-        Serial.print(" | Longitude: ");
-        Serial.print(currentPosition.longitude, 6);
+        Serial.print(" | Center: ");
+        Serial.print(greenDistances.center, 1);
 
-        Serial.print(" | Satellites: ");
-        Serial.print(GPS.satellites);
+        Serial.print(" | Back: ");
+        Serial.print(greenDistances.back, 1);
 
-        Serial.print(" | HDOP: ");
-        Serial.print(GPS.HDOP, 2);
-
-        Serial.print(" | Distance: ");
+        Serial.print(" | Shot: ");
         Serial.print(tracker.distanceYards, 1);
 
         Serial.println(" yd");
     }
-    else if (!receivedGPSData) {
-
-        Serial.println("Waiting for GPS messages...");
-    }
-    else if (currentTime - lastGPSUpdate >= GPS_TIMEOUT) {
-
-        Serial.println("GPS data timeout.");
-    }
     else {
 
-        Serial.println("Searching for satellites...");
+        Serial.println("Waiting for GPS fix...");
     }
 }
 
 // ========================================
-// Initial Setup
+// Initialize Touchscreen
 // ========================================
-void setup() {
 
-    Serial.begin(115200);
+bool initializeTouchscreen() {
 
-    delay(1000);
+    constexpr int MAX_ATTEMPTS = 5;
 
-    // Initialize shared I2C bus
-    Wire.begin();
+    for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
 
-    // Initialize LCD
-    initializeDisplay();
+        Serial.print("Touchscreen attempt: ");
+        Serial.println(attempt);
 
-    // Initialize GPS first
-    initializeGPS();
+        // Check whether controller acknowledges its address
+        Wire.beginTransmission(TOUCH_ADDRESS);
+        byte error = Wire.endTransmission();
 
-    // Set standard I2C clock speed
-    Wire.setClock(100000);
+        if (error == 0) {
 
-    delay(500);
+            Serial.println("TSC2007 detected at 0x48");
 
-    // Scan I2C bus
+            if (touch.begin(TOUCH_ADDRESS, &Wire)) {
+
+                Serial.println("Touchscreen initialized successfully.");
+
+                return true;
+            }
+        }
+        else {
+
+            Serial.print("Touchscreen I2C error: ");
+            Serial.println(error);
+        }
+
+        delay(200);
+    }
+
+    Serial.println("ERROR: Touchscreen initialization failed.");
+
+    return false;
+}
+
+// ========================================
+// I2C Bus Diagnostics
+// ========================================
+
+void scanI2C() {
+
     Serial.println("Scanning I2C bus...");
 
     for (byte address = 1; address < 127; address++) {
@@ -482,22 +679,39 @@ void setup() {
     }
 
     Serial.println("Scan complete.");
+}
+// ========================================
+// Initial Setup
+// ========================================
 
-    // Initialize touchscreen last
-    touchReady = touch.begin(TOUCH_ADDRESS, &Wire);
+void setup() {
 
-    if (touchReady) {
+    Serial.begin(115200);
 
-        Serial.println("Touchscreen initialized successfully.");
+    delay(1000);
 
-    }
-    else {
+    // Initialize shared I2C bus
+    Wire.begin();
 
-        Serial.println("ERROR: Touchscreen initialization failed.");
-    }
+    // Initialize LCD
+    initializeDisplay();
 
-    // Draw interface
-    drawShotTrackerScreen(SIMULATION_MODE);
+    // Initialize GPS
+    initializeGPS();
+
+    // Configure I2C clock speed
+    Wire.setClock(100000);
+
+    delay(500);
+
+    // Run hardware diagnostics
+    scanI2C();
+
+    // Initialize touchscreen with retries
+    touchReady = initializeTouchscreen();
+
+    // Open rangefinder home screen
+    changeScreen(Screen::RANGEFINDER);
 
     refreshDisplay();
 

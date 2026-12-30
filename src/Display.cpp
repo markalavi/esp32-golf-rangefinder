@@ -61,6 +61,20 @@ const Button RESET_BUTTON = {
 };
 
 // ========================================
+// Navigation Buttons
+// ========================================
+
+const Button TRACK_SHOT_BUTTON = {
+    12, 252, 456, 56,
+    "TRACK SHOT", COLOR_DARKGREEN
+};
+
+const Button BACK_BUTTON = {
+    5, 2, 95, 34,
+    "< BACK", COLOR_GRAY
+};
+
+// ========================================
 // Centered Text Helper
 // ========================================
 
@@ -143,10 +157,13 @@ void drawShotTrackerScreen(bool simulationMode) {
 
     tft.fillScreen(COLOR_BACKGROUND);
 
+    // Navigation button
+    drawButton(BACK_BUTTON);
+
     // Header
     tft.setTextColor(COLOR_WHITE);
     tft.setTextSize(2);
-    tft.setCursor(12, 12);
+    tft.setCursor(115, 12);
     tft.print("SHOT TRACKER");
 
     // Operating mode
@@ -337,4 +354,241 @@ void displayNoDistance() {
         9,
         COLOR_LIGHTGRAY
     );
+}
+// ========================================
+// Draw Rangefinder Home Screen
+// ========================================
+
+void drawRangefinderScreen(
+    const char* courseName,
+    const GolfHole& hole
+) {
+
+    tft.fillScreen(COLOR_BACKGROUND);
+
+    // Course name
+    tft.setTextColor(COLOR_WHITE);
+    tft.setTextSize(2);
+    tft.setCursor(12, 12);
+    tft.print(courseName);
+
+    // Header separator
+    tft.drawFastHLine(
+        10, 40, 460, COLOR_GRAY
+    );
+
+    // Hole number
+    tft.setTextColor(COLOR_GREEN);
+    tft.setTextSize(3);
+    tft.setCursor(15, 52);
+
+    tft.print("HOLE ");
+
+    if (hole.holeNumber < 10) {
+        tft.print("0");
+    }
+
+    tft.print(hole.holeNumber);
+
+    // Par
+    tft.setTextColor(COLOR_WHITE);
+    tft.setCursor(374, 52);
+    tft.print("PAR ");
+    tft.print(hole.par);
+
+    // Yardage labels
+    drawCenteredText(
+        "FRONT", 77, 100, 2, COLOR_LIGHTGRAY
+    );
+
+    drawCenteredText(
+        "CENTER", 240, 100, 2, COLOR_GREEN
+    );
+
+    drawCenteredText(
+        "BACK", 403, 100, 2, COLOR_LIGHTGRAY
+    );
+
+    // Units
+    drawCenteredText(
+        "YARDS", 240, 192, 2, COLOR_LIGHTGRAY
+    );
+
+    // Lower separator
+    tft.drawFastHLine(
+        10, 210, 460, COLOR_GRAY
+    );
+
+    // Navigation button
+    drawButton(TRACK_SHOT_BUTTON);
+}
+
+// ========================================
+// Update Green Yardages
+// ========================================
+
+void updateGreenDistances(
+    const GreenDistances& distances
+) {
+
+    // Clear previous yardages
+    tft.fillRect(
+        0, 113, 480, 66,
+        COLOR_BACKGROUND
+    );
+
+    char frontText[16];
+    char centerText[16];
+    char backText[16];
+
+    snprintf(
+        frontText,
+        sizeof(frontText),
+        "%.0f",
+        distances.front
+    );
+
+    snprintf(
+        centerText,
+        sizeof(centerText),
+        "%.0f",
+        distances.center
+    );
+
+    snprintf(
+        backText,
+        sizeof(backText),
+        "%.0f",
+        distances.back
+    );
+
+    // Adapt text size for larger distances
+    uint8_t frontSize =
+        strlen(frontText) <= 3 ? 5 : 3;
+
+    uint8_t centerSize =
+        strlen(centerText) <= 3 ? 7 : 4;
+
+    uint8_t backSize =
+        strlen(backText) <= 3 ? 5 : 3;
+
+    // Front yardage
+    drawCenteredText(
+        frontText,
+        77, 145,
+        frontSize,
+        COLOR_WHITE
+    );
+
+    // Center yardage
+    drawCenteredText(
+        centerText,
+        240, 145,
+        centerSize,
+        COLOR_GREEN
+    );
+
+    // Back yardage
+    drawCenteredText(
+        backText,
+        403, 145,
+        backSize,
+        COLOR_WHITE
+    );
+}
+
+// ========================================
+// Display Unavailable Green Yardages
+// ========================================
+
+void displayNoGreenDistances() {
+
+    tft.fillRect(
+        0, 113, 480, 66,
+        COLOR_BACKGROUND
+    );
+
+    drawCenteredText(
+        "---", 77, 145, 5, COLOR_LIGHTGRAY
+    );
+
+    drawCenteredText(
+        "---", 240, 145, 7, COLOR_LIGHTGRAY
+    );
+
+    drawCenteredText(
+        "---", 403, 145, 5, COLOR_LIGHTGRAY
+    );
+}
+
+// ========================================
+// Update Home Screen GPS Information
+// ========================================
+
+void updateHomeGPS(
+    bool simulationMode,
+    bool validFix,
+    int satellites,
+    float hdop
+) {
+
+    // Clear status areas
+    tft.fillRect(
+        305, 0, 175, 38,
+        COLOR_BACKGROUND
+    );
+
+    tft.fillRect(
+        0, 215, 480, 30,
+        COLOR_BACKGROUND
+    );
+
+    tft.setTextSize(2);
+
+    if (simulationMode) {
+
+        tft.setTextColor(COLOR_YELLOW);
+        tft.setCursor(346, 12);
+        tft.print("SIMULATION");
+
+        drawCenteredText(
+            "SIMULATED POSITION",
+            240, 230, 2,
+            COLOR_YELLOW
+        );
+    }
+    else if (validFix) {
+
+        // Green GPS indicator
+        tft.fillCircle(
+            363, 19, 5, COLOR_GREEN
+        );
+
+        tft.setTextColor(COLOR_GREEN);
+        tft.setCursor(378, 12);
+        tft.print("GPS FIX");
+
+        // Satellite count
+        tft.setTextColor(COLOR_LIGHTGRAY);
+        tft.setCursor(15, 222);
+        tft.print("SATS: ");
+        tft.print(satellites);
+
+        // HDOP
+        tft.setCursor(310, 222);
+        tft.print("HDOP: ");
+        tft.print(hdop, 2);
+    }
+    else {
+
+        tft.setTextColor(COLOR_YELLOW);
+        tft.setCursor(342, 12);
+        tft.print("SEARCHING");
+
+        drawCenteredText(
+            "WAITING FOR GPS FIX",
+            240, 230, 2,
+            COLOR_YELLOW
+        );
+    }
 }

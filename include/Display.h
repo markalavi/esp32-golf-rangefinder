@@ -6,6 +6,16 @@
 #include <Adafruit_HX8357.h>
 
 #include "ShotTracker.h"
+#include "GolfCourse.h"
+
+// ========================================
+// Screen States
+// ========================================
+
+enum class Screen {
+    RANGEFINDER,
+    SHOT_TRACKER
+};
 
 // ========================================
 // Button Structure
@@ -24,7 +34,7 @@ struct Button {
 };
 
 // ========================================
-// Button Declarations
+// Shot Tracker Buttons
 // ========================================
 
 extern const Button MARK_BUTTON;
@@ -34,12 +44,45 @@ extern const Button MOVE_BUTTON;
 extern const Button RESET_BUTTON;
 
 // ========================================
-// Display Functions
+// Navigation Buttons
+// ========================================
+
+extern const Button TRACK_SHOT_BUTTON;
+extern const Button BACK_BUTTON;
+
+// ========================================
+// General Display Functions
 // ========================================
 
 void initializeDisplay();
 
 void drawButton(const Button& button);
+
+// ========================================
+// Rangefinder Screen
+// ========================================
+
+void drawRangefinderScreen(
+    const char* courseName,
+    const GolfHole& hole
+);
+
+void updateGreenDistances(
+    const GreenDistances& distances
+);
+
+void displayNoGreenDistances();
+
+void updateHomeGPS(
+    bool simulationMode,
+    bool validFix,
+    int satellites,
+    float hdop
+);
+
+// ========================================
+// Shot Tracker Screen
+// ========================================
 
 void drawShotTrackerScreen(bool simulationMode);
 
