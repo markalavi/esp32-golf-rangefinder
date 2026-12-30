@@ -1,3 +1,4 @@
+#include "LoopTiming.h"
 #include <Arduino.h>
 #include <Wire.h>
 #include <Adafruit_GPS.h>
@@ -17,7 +18,7 @@
 // Operating Mode
 // ========================================
 
-constexpr bool SIMULATION_MODE = true;
+constexpr bool SIMULATION_MODE = false;
 
 // ========================================
 // Hardware Configuration
@@ -60,14 +61,22 @@ FieldLog::Recorder logger;
 Battery::Monitor battery;
 bool batteryDirty = true;
 
+// Periodic debug text is best effort. Keep USB command responses separate.
+void debugLine(const char* line) {
+    LoopTiming::diagnostic(Serial, logger.active(), line, strlen(line));
+}
+
 void pollBattery() {
     if (!battery.poll(Wire, millis())) return;
     batteryDirty = true;
     const auto& r = battery.reading;
+    if (logger.active()) return;
     if (r.level == Battery::Level::Unknown) {
-        Serial.println("Battery gauge unavailable");
+        debugLine("Battery gauge unavailable\n");
     } else {
-        Serial.printf("Battery gauge: %u%% | %u mV\n", r.percent, r.millivolts);
+        char text[64];
+        snprintf(text,sizeof text,"Battery gauge: %u%% | %u mV\n",r.percent,r.millivolts);
+        debugLine(text);
     }
 }
 
@@ -157,7 +166,7 @@ void initializeGPS() {
 
         updateCalculations();
 
-        Serial.println("Simulation mode enabled.");
+        debugLine("Simulation mode enabled.\n");
 
         return;
     }
@@ -168,7 +177,7 @@ void initializeGPS() {
 
     GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);
 
-    Serial.println("GPS initialization requested.");
+    debugLine("GPS initialization requested.\n");
 }
 
 // ========================================
@@ -221,8 +230,10 @@ void readGPS() {
         currentPosition = gpsFilter.position();
         updateCalculations();
     }
+    const uint32_t logStart = millis();
     logger.append(now, {"gps",FieldLog::resultName(result),&sample,
                          accepted ? &currentPosition : nullptr,battery.reading});
+    if (logger.active()) LoopTiming::Peaks::observe(LoopTiming::peaks.storage,logStart,millis());
 }
 
 void serviceLog() {
@@ -232,7 +243,7 @@ void serviceLog() {
     } else if (!SIMULATION_MODE && logger.due(now,2500)) {
         logger.append(now, {"gps","no_data",nullptr,nullptr,battery.reading});
     }
-    FieldLog::serviceUsb(logger);
+    if (logger.active()) LoopTiming::Peaks::observe(LoopTiming::peaks.storage,now,millis());
 }
 
 // ========================================
@@ -298,14 +309,17 @@ void handleRangefinderInput(TouchPoint point) {
 
     if (buttonPressed(point, LOG_BUTTON)) {
         if (logger.active()) logger.stop();
-        else logger.start(millis());
+        else {
+            logger.start(millis());
+            if (logger.active()) LoopTiming::peaks = {};
+        }
     } else if (buttonPressed(point, MAP_BUTTON)) {
         changeScreen(Screen::HOLE_MAP);
     } else if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
 
         changeScreen(Screen::SHOT_TRACKER);
 
-        Serial.println("Opening shot tracker.");
+        debugLine("Opening shot tracker.\n");
     }
 }
 
@@ -320,7 +334,7 @@ void handleShotTrackerInput(TouchPoint point) {
 
         changeScreen(Screen::RANGEFINDER);
 
-        Serial.println("Returning to rangefinder.");
+        debugLine("Returning to rangefinder.\n");
     }
 
     // MARK
@@ -330,11 +344,11 @@ void handleShotTrackerInput(TouchPoint point) {
 
             markShot(tracker, currentPosition);
 
-            Serial.println("Shot marked.");
+            debugLine("Shot marked.\n");
         }
         else {
 
-            Serial.println("GPS unavailable.");
+            debugLine("GPS unavailable.\n");
         }
     }
 
@@ -348,7 +362,7 @@ void handleShotTrackerInput(TouchPoint point) {
 
             stopShot(tracker);
 
-            Serial.println("Shot stopped.");
+            debugLine("Shot stopped.\n");
         }
     }
 
@@ -357,7 +371,7 @@ void handleShotTrackerInput(TouchPoint point) {
 
         clearShot(tracker);
 
-        Serial.println("Shot cleared.");
+        debugLine("Shot cleared.\n");
     }
 
     // SIMULATED MOVEMENT
@@ -369,7 +383,7 @@ void handleShotTrackerInput(TouchPoint point) {
 
         updateCalculations();
 
-        Serial.println("Simulated movement toward center.");
+        debugLine("Simulated movement toward center.\n");
     }
 
     // RESET SIMULATED GPS
@@ -380,7 +394,7 @@ void handleShotTrackerInput(TouchPoint point) {
 
         updateCalculations();
 
-        Serial.println("Simulated GPS reset.");
+        debugLine("Simulated GPS reset.\n");
     }
 }
 
@@ -651,37 +665,18 @@ void refreshDisplay() {
 // ========================================
 
 void printGPSDiagnostics() {
-
-    static unsigned long previousPrintTime = 0;
-
-    unsigned long currentTime = millis();
-
-    if (currentTime - previousPrintTime < 1000) {
+    static uint32_t previousPrintTime = 0;
+    const uint32_t now = millis();
+    if (logger.active() || now - previousPrintTime < 1000) return;
+    previousPrintTime = now;
+    if (!hasValidGPS()) {
+        debugLine("Waiting for GPS fix...\n");
         return;
     }
-
-    previousPrintTime = currentTime;
-
-    if (hasValidGPS()) {
-
-        Serial.print("Front: ");
-        Serial.print(greenDistances.front, 1);
-
-        Serial.print(" | Center: ");
-        Serial.print(greenDistances.center, 1);
-
-        Serial.print(" | Back: ");
-        Serial.print(greenDistances.back, 1);
-
-        Serial.print(" | Shot: ");
-        Serial.print(tracker.distanceYards, 1);
-
-        Serial.println(" yd");
-    }
-    else {
-
-        Serial.println("Waiting for GPS fix...");
-    }
+    char text[112];
+    snprintf(text, sizeof text, "Front: %.1f | Center: %.1f | Back: %.1f | Shot: %.1f yd\n",
+             greenDistances.front,greenDistances.center,greenDistances.back,tracker.distanceYards);
+    debugLine(text);
 }
 
 // ========================================
@@ -794,14 +789,32 @@ void setup() {
 // ========================================
 
 void loop() {
-
+    // Skip the start/stop iterations so opening or closing a file cannot
+    // masquerade as a stall during sampling. GPS includes its row append.
+    const bool measuring = logger.active();
+    const uint32_t start = millis();
     readGPS();
-
+    const uint32_t afterGps = millis();
     processTouch();
+    const uint32_t afterTouch = millis();
     pollBattery();
+    const uint32_t afterBattery = millis();
     serviceLog();
-
+    const uint32_t afterLog = millis();
+    FieldLog::serviceUsb(logger);
+    const uint32_t afterUsb = millis();
     refreshDisplay();
-
+    const uint32_t afterDisplay = millis();
     printGPSDiagnostics();
+    const uint32_t end = millis();
+    if (measuring && logger.active()) {
+        auto& p = LoopTiming::peaks;
+        p.observe(p.gps,start,afterGps);
+        p.observe(p.touch,afterGps,afterTouch);
+        p.observe(p.battery,afterTouch,afterBattery);
+        p.observe(p.usb,afterLog,afterUsb);
+        p.observe(p.display,afterUsb,afterDisplay);
+        p.observe(p.diagnostics,afterDisplay,end);
+        p.complete(start,end);
+    }
 }

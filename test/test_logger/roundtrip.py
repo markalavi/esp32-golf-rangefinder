@@ -32,6 +32,9 @@ with tempfile.TemporaryDirectory() as directory:
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as proc:
         try:
             port = Link(proc)
+            port.write(b"!TIMING\n")
+            assert port.readline().startswith(b"Battery gauge")
+            assert port.readline().startswith(b"@TIMING loops=")
             sizes = usb.sessions(port)
             assert sorted(sizes) == [1, 2]
             for number, size in sorted(sizes.items()):

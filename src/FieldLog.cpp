@@ -1,4 +1,5 @@
 #include "FieldLog.h"
+#include "LoopTiming.h"
 #include <Arduino.h>
 #include <FFat.h>
 #include <esp_partition.h>
@@ -99,6 +100,15 @@ namespace {
 // one block, allowing touch and GPS work between serial requests.
 void command(const char* cmd, bool active) {
     if (active) { Serial.println("@ERR recording"); return; }
+    if (!strcmp(cmd,"!TIMING")) {
+        const auto& p = LoopTiming::peaks;
+        Serial.printf("@TIMING loops=%u over100=%u loop=%u gps=%u touch=%u battery=%u "
+                      "storage=%u usb=%u display=%u diagnostics=%u\n",
+                      unsigned(p.loops),unsigned(p.over100),unsigned(p.loop),unsigned(p.gps),
+                      unsigned(p.touch),unsigned(p.battery),unsigned(p.storage),unsigned(p.usb),
+                      unsigned(p.display),unsigned(p.diagnostics));
+        return;
+    }
     if (!mountLogs()) { Serial.println("@ERR mount"); return; }
     if (!strcmp(cmd,"!LIST")) {
         DIR* dir = opendir(root);

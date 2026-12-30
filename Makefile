@@ -55,9 +55,9 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis
+test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps test-bat
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests gps_sweep
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay gps_sweep
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -144,7 +144,7 @@ test-battery: battery_tests
 	./battery_tests
 
 LOG_SOURCES := src/FieldLog.cpp src/LogRow.cpp test/test_logger/test_logger.cpp
-logger_tests: $(LOG_SOURCES) include/FieldLog.h include/Battery.h include/GpsFilter.h include/Coordinate.h $(wildcard test/test_logger/stubs/*.h) Makefile
+logger_tests: $(LOG_SOURCES) include/LoopTiming.h include/FieldLog.h include/Battery.h include/GpsFilter.h include/Coordinate.h $(wildcard test/test_logger/stubs/*.h) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -Itest/test_logger/stubs $(LOG_SOURCES) -o $@
 
 test-logger: logger_tests
@@ -152,3 +152,13 @@ test-logger: logger_tests
 
 test-analysis:
 	python3 test/test_analysis/test_analysis.py
+
+timing_tests: test/test_timing/test_timing.cpp include/LoopTiming.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+test-timing: timing_tests timing_replay
+	./timing_tests
+	python3 test/test_timing/test_timing.py
+
+timing_replay: tools/replay_timing.cpp src/GpsFilter.cpp src/Distance.cpp include/GpsFilter.h include/Distance.h include/Coordinate.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) tools/replay_timing.cpp src/GpsFilter.cpp src/Distance.cpp -o $@

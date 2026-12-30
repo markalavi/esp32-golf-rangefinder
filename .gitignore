@@ -33,3 +33,5 @@ battery_tests
 logger_tests
 reports/*.html
 reports/*.json
+timing_tests
+timing_replay
