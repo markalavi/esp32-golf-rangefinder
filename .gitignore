@@ -10,6 +10,7 @@
 # Compiled test executables
 distance_tests
 shot_tracker_tests
+golf_course_tests
 *.out
 *.o
 *.dSYM/
@@ -20,3 +21,4 @@ shot_tracker_tests
 # Local GPS logs
 *.log
 gps_logs/
+map_tests

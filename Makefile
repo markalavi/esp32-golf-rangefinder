@@ -6,14 +6,13 @@ CXX := clang++
 CXXFLAGS := -std=c++17 -Wall -Wextra -Wpedantic
 CPPFLAGS := -Iinclude
 
-# macOS SDK configuration
 ifeq ($(shell uname -s),Darwin)
     SDK_PATH := $(shell xcrun --show-sdk-path)
     CPPFLAGS += -nostdinc++ -isystem "$(SDK_PATH)/usr/include/c++/v1"
 endif
 
 # ========================================
-# Distance Test Configuration
+# Distance Tests
 # ========================================
 
 DISTANCE_TARGET := distance_tests
@@ -24,7 +23,7 @@ DISTANCE_SOURCES := src/Distance.cpp \
 DISTANCE_HEADERS := include/Distance.h
 
 # ========================================
-# Shot Tracker Test Configuration
+# Shot Tracker Tests
 # ========================================
 
 SHOT_TARGET := shot_tracker_tests
@@ -34,21 +33,40 @@ SHOT_SOURCES := src/Distance.cpp \
                 test/test_shot_tracker/test_shot_tracker.cpp
 
 SHOT_HEADERS := include/Distance.h \
-                include/ShotTracker.h
+                include/ShotTracker.h \
+                include/Coordinate.h
+
+# ========================================
+# Golf Course Tests
+# ========================================
+
+COURSE_TARGET := golf_course_tests
+
+COURSE_SOURCES := src/Distance.cpp \
+                  src/GolfCourse.cpp \
+                  test/test_golf_course/test_golf_course.cpp
+
+COURSE_HEADERS := include/Distance.h \
+                  include/GolfCourse.h \
+                  include/Coordinate.h \
+                  include/courses/JonesCreek.h
 
 # ========================================
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot clean
+.PHONY: all test test-distance test-shot test-course test-map clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET)
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
 
 $(SHOT_TARGET): $(SHOT_SOURCES) $(SHOT_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(SHOT_SOURCES) -o $(SHOT_TARGET)
+
+$(COURSE_TARGET): $(COURSE_SOURCES) $(COURSE_HEADERS) Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(COURSE_SOURCES) -o $(COURSE_TARGET)
 
 # ========================================
 # Individual Test Suites
@@ -60,19 +78,29 @@ test-distance: $(DISTANCE_TARGET)
 test-shot: $(SHOT_TARGET)
 	./$(SHOT_TARGET)
 
+test-course: $(COURSE_TARGET)
+	./$(COURSE_TARGET)
+
 # ========================================
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot
+test: test-distance test-shot test-course test-map
 	@echo ""
 	@echo "========================================"
-	@echo " ALL 16 UNIT TESTS PASSED"
+	@echo " ALL TEST SUITES PASSED"
 	@echo "========================================"
 
 # ========================================
-# Clean Generated Executables
+# Clean
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET)
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests
+
+MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
+map_tests: $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(MAP_SOURCES) -o map_tests
+
+test-map: map_tests
+	./map_tests
