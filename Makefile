@@ -55,9 +55,9 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map test-hazard clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard
+test: test-distance test-shot test-course test-map test-hazard test-gps
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -118,3 +118,10 @@ hazard_tests: $(HAZARD_SOURCES) $(COURSE_HEADERS) include/Hazard.h include/HoleM
 
 test-hazard: hazard_tests
 	./hazard_tests
+
+GPS_SOURCES := src/GpsFilter.cpp src/Distance.cpp test/test_gps/test_gps.cpp
+gps_tests: $(GPS_SOURCES) include/Coordinate.h include/Distance.h include/GpsFilter.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(GPS_SOURCES) -o $@
+
+test-gps: gps_tests
+	./gps_tests

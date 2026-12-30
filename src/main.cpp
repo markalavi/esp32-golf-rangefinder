@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "ShotTracker.h"
+#include "GpsFilter.h"
 #include "TouchInput.h"
 #include "Display.h"
 #include "MapDisplay.h"
@@ -31,7 +32,6 @@ constexpr uint8_t TOUCH_ADDRESS = 0x48;
 
 constexpr unsigned long TOUCH_INTERVAL = 20;
 constexpr unsigned long RELEASE_TIME = 80;
-constexpr unsigned long GPS_TIMEOUT = 3500;
 constexpr unsigned long STATUS_INTERVAL = 1000;
 
 // ========================================
@@ -69,10 +69,7 @@ Screen currentScreen = Screen::RANGEFINDER;
 // GPS State
 // ========================================
 
-bool receivedGPSData = false;
-bool validFix = false;
-
-unsigned long lastGPSUpdate = 0;
+GpsFilter gpsFilter;
 unsigned long previousStatusTime = 0;
 
 // ========================================
@@ -111,9 +108,7 @@ bool hasValidGPS() {
         return true;
     }
 
-    return receivedGPSData &&
-           validFix &&
-           (millis() - lastGPSUpdate < GPS_TIMEOUT);
+    return gpsFilter.valid(millis());
 }
 
 // ========================================
@@ -184,28 +179,30 @@ void readGPS() {
         strncmp(sentence, "$GNGGA,", 7) == 0 ||
         strncmp(sentence, "$GPGGA,", 7) == 0;
 
-    if (!GPS.parse(sentence)) {
-        return;
+    // Empty GGA fields can otherwise retain values from the previous fix.
+    bool complete = isGGA;
+    const char* field = sentence;
+    for (int i = 1; complete && i <= 8; ++i) {
+        field = strchr(field, ',');
+        if (!field) {
+            complete = false;
+            break;
+        }
+        ++field;
+        complete = *field && *field != ',' && *field != '*';
     }
 
-    if (isGGA) {
+    if (!GPS.parse(sentence) || !isGGA) return;
 
-        receivedGPSData = true;
-
-        lastGPSUpdate = millis();
-
-        validFix = GPS.fixquality > 0;
-
-        if (validFix) {
-
-            currentPosition.latitude =
-                GPS.latitudeDegrees;
-
-            currentPosition.longitude =
-                GPS.longitudeDegrees;
-
-            updateCalculations();
-        }
+    const uint32_t utcMs = ((GPS.hour * 60u + GPS.minute) * 60u +
+                             GPS.seconds) * 1000u + GPS.milliseconds;
+    const GpsSample sample{
+        {GPS.latitude_fixed / 1e7, GPS.longitude_fixed / 1e7},
+        complete && GPS.fixquality > 0, GPS.satellites, GPS.HDOP, utcMs
+    };
+    if (gpsFilter.push(sample, millis()) == GpsFilter::Result::Accepted) {
+        currentPosition = gpsFilter.position();
+        updateCalculations();
     }
 }
 

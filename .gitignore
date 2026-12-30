@@ -27,3 +27,4 @@ map_tests
 __pycache__/
 
 hazard_tests
+gps_tests
