@@ -55,9 +55,9 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery clean
 
-all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests
+all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests
 
 $(DISTANCE_TARGET): $(DISTANCE_SOURCES) $(DISTANCE_HEADERS) Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DISTANCE_SOURCES) -o $(DISTANCE_TARGET)
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps
+test: test-distance test-shot test-course test-map test-hazard test-gps test-battery
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests gps_sweep
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests gps_sweep
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -136,3 +136,9 @@ gps_sweep: tools/gps_sweep.cpp src/GpsFilter.cpp src/Distance.cpp include/GpsFil
 .PHONY: tune-stops
 tune-stops: gps_sweep
 	./gps_sweep --stops
+
+battery_tests: test/test_battery/test_battery.cpp include/Battery.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $< -o $@
+
+test-battery: battery_tests
+	./battery_tests

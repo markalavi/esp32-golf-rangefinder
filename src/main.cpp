@@ -56,6 +56,19 @@ Adafruit_TSC2007 touch;
 // ========================================
 
 ShotTracker tracker;
+Battery::Monitor battery;
+bool batteryDirty = true;
+
+void pollBattery() {
+    if (!battery.poll(Wire, millis())) return;
+    batteryDirty = true;
+    const auto& r = battery.reading;
+    if (r.level == Battery::Level::Unknown) {
+        Serial.println("Battery gauge unavailable");
+    } else {
+        Serial.printf("Battery gauge: %u%% | %u mV\n", r.percent, r.millivolts);
+    }
+}
 
 Coordinate currentPosition = {0.0, 0.0};
 
@@ -443,6 +456,10 @@ void processTouch() {
 // ========================================
 
 void refreshRangefinder() {
+    if (firstRender || batteryDirty) {
+        updateHomeBattery(battery.reading);
+        batteryDirty = false;
+    }
 
     bool gpsValid = hasValidGPS();
 
@@ -730,6 +747,8 @@ void setup() {
     // Initialize touchscreen with retries
     touchReady = initializeTouchscreen();
 
+    pollBattery();
+
     // Open rangefinder home screen
     changeScreen(Screen::RANGEFINDER);
 
@@ -747,6 +766,7 @@ void loop() {
     readGPS();
 
     processTouch();
+    pollBattery();
 
     refreshDisplay();
 

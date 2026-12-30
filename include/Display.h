@@ -6,6 +6,8 @@
 #include <Adafruit_HX8357.h>
 
 #include "ShotTracker.h"
+#include "Battery.h"
+void updateHomeBattery(const Battery::Reading& reading);
 #include "GolfCourse.h"
 
 // ========================================

@@ -598,3 +598,25 @@ void updateHomeGPS(
         );
     }
 }
+void updateHomeBattery(const Battery::Reading& reading) {
+    using Battery::Level;
+    const uint16_t color = reading.level == Level::Critical ? COLOR_RED :
+                           reading.level == Level::Low ? COLOR_YELLOW :
+                           reading.level == Level::Normal ? COLOR_GREEN : COLOR_LIGHTGRAY;
+    tft.fillRect(163, 47, 193, 33, COLOR_BACKGROUND);
+    tft.drawRect(169, 54, 34, 19, color);
+    tft.fillRect(203, 59, 3, 9, color);
+    tft.setTextSize(2);
+    tft.setTextColor(color);
+    tft.setCursor(215, 56);
+    if (reading.level == Level::Unknown) {
+        tft.print("BAT --");
+        return;
+    }
+    const unsigned width = (reading.percent * 28 + 50) / 100;
+    if (width) tft.fillRect(172, 57, width, 13, color);
+    const unsigned cv = (reading.millivolts + 5) / 10;
+    char label[20];
+    snprintf(label, sizeof label, "%3u%% %u.%02uV", reading.percent, cv/100, cv%100);
+    tft.print(label);
+}
