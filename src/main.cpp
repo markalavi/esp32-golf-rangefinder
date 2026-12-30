@@ -1,140 +1,213 @@
 #include <Arduino.h>
-#include <SPI.h>
 #include <Wire.h>
-#include <Adafruit_GFX.h>
-#include <Adafruit_HX8357.h>
 #include <Adafruit_TSC2007.h>
+#include <cmath>
 
+#include "ShotTracker.h"
 #include "TouchInput.h"
+#include "Display.h"
 
 // ========================================
-// Hardware Configuration
+// Touchscreen Configuration
 // ========================================
-
-constexpr int TFT_CS = 9;
-constexpr int TFT_DC = 10;
-constexpr int TFT_RST = -1;
-constexpr int SD_CS = 5;
 
 constexpr uint8_t TOUCH_ADDRESS = 0x48;
 
+constexpr unsigned long TOUCH_INTERVAL = 20;
+constexpr unsigned long RELEASE_TIME = 80;
+
 // ========================================
-// Hardware Objects
+// Simulation Configuration
 // ========================================
 
-Adafruit_HX8357 tft(TFT_CS, TFT_DC, TFT_RST);
+constexpr Coordinate SIM_START = {
+    33.550000,
+    -82.100000
+};
+
+constexpr double SIM_STEP = 0.0001;
+
+// ========================================
+// Hardware and Application Objects
+// ========================================
+
 Adafruit_TSC2007 touch;
 
-// ========================================
-// Timing Variables
-// ========================================
+ShotTracker tracker;
 
-constexpr unsigned long TOUCH_INTERVAL = 20;
-unsigned long previousTouchTime = 0;
+Coordinate currentPosition = SIM_START;
+
+// ========================================
+// Touchscreen State
+// ========================================
 
 bool touchReady = false;
+bool touchActive = false;
+
+unsigned long previousTouchTime = 0;
+unsigned long lastContactTime = 0;
 
 // ========================================
-// Clear Button Configuration
+// Display State
 // ========================================
 
-constexpr int BUTTON_X = 180;
-constexpr int BUTTON_Y = 265;
-constexpr int BUTTON_WIDTH = 120;
-constexpr int BUTTON_HEIGHT = 45;
+long previousDistanceTenths = -1;
+
+ShotState previousState = ShotState::IDLE;
+
+bool firstRender = true;
 
 // ========================================
-// Draw Calibration Screen
+// Check Whether a Button Was Pressed
 // ========================================
 
-void drawCalibrationScreen() {
+bool buttonPressed(
+    TouchPoint point,
+    const Button& button
+) {
 
-    tft.fillScreen(HX8357_BLACK);
-
-    // Screen border
-    tft.drawRect(0, 0, 480, 320, HX8357_WHITE);
-
-    // Title
-    tft.setTextColor(HX8357_WHITE);
-    tft.setTextSize(2);
-    tft.setCursor(108, 35);
-    tft.print("TOUCH CALIBRATION TEST");
-
-    // Draw calibration targets
-    tft.drawCircle(10, 10, 7, HX8357_YELLOW);
-    tft.drawCircle(469, 10, 7, HX8357_YELLOW);
-    tft.drawCircle(10, 309, 7, HX8357_YELLOW);
-    tft.drawCircle(469, 309, 7, HX8357_YELLOW);
-    tft.drawCircle(240, 160, 7, HX8357_YELLOW);
-
-    // Draw clear button
-    tft.fillRoundRect(
-        BUTTON_X,
-        BUTTON_Y,
-        BUTTON_WIDTH,
-        BUTTON_HEIGHT,
-        8,
-        HX8357_RED
+    return isButtonPressed(
+        point,
+        button.x,
+        button.y,
+        button.width,
+        button.height
     );
-
-    tft.setTextColor(HX8357_WHITE);
-    tft.setTextSize(2);
-    tft.setCursor(210, 280);
-    tft.print("CLEAR");
 }
 
 // ========================================
-// Process Touchscreen Input
+// Handle Touchscreen Commands
 // ========================================
 
-void readTouch() {
+void handleButtonPress(TouchPoint point) {
+
+    // MARK
+    if (buttonPressed(point, MARK_BUTTON)) {
+
+        markShot(tracker, currentPosition);
+
+        Serial.println("Shot marked.");
+    }
+
+    // STOP
+    else if (buttonPressed(point, STOP_BUTTON)) {
+
+        if (tracker.state == ShotState::TRACKING) {
+
+            updateShot(tracker, currentPosition);
+            stopShot(tracker);
+
+            Serial.println("Shot stopped.");
+        }
+    }
+
+    // CLEAR
+    else if (buttonPressed(point, CLEAR_BUTTON)) {
+
+        clearShot(tracker);
+
+        Serial.println("Shot cleared.");
+    }
+
+    // MOVE
+    else if (buttonPressed(point, MOVE_BUTTON)) {
+
+        currentPosition.latitude += SIM_STEP;
+
+        Serial.println("Simulated movement north.");
+    }
+
+    // RESET GPS
+    else if (buttonPressed(point, RESET_BUTTON)) {
+
+        currentPosition = SIM_START;
+
+        Serial.println("Simulated GPS reset.");
+    }
+}
+
+// ========================================
+// Read Touchscreen and Debounce Input
+// ========================================
+
+void processTouch() {
+
+    if (!touchReady) {
+        return;
+    }
+
+    unsigned long currentTime = millis();
+
+    if (currentTime - previousTouchTime < TOUCH_INTERVAL) {
+        return;
+    }
+
+    previousTouchTime = currentTime;
 
     uint16_t rawX;
     uint16_t rawY;
     uint16_t z1;
     uint16_t z2;
 
-    if (touch.read_touch(&rawX, &rawY, &z1, &z2)
-        && z1 > 0) {
+    bool pressed =
+        touch.read_touch(&rawX, &rawY, &z1, &z2)
+        && z1 > 0;
 
-        // Convert raw readings to pixels
-        TouchPoint point = calibrateTouch(rawX, rawY);
+    if (pressed) {
 
-        // Print calibrated coordinates
-        Serial.print("Pixel X: ");
-        Serial.print(point.x);
+        lastContactTime = currentTime;
 
-        Serial.print(" | Pixel Y: ");
-        Serial.println(point.y);
+        if (!touchActive) {
 
-        // Check if clear button was pressed
-        if (isButtonPressed(
-                point,
-                BUTTON_X,
-                BUTTON_Y,
-                BUTTON_WIDTH,
-                BUTTON_HEIGHT
-            )) {
+            touchActive = true;
 
-            drawCalibrationScreen();
-            Serial.println("Screen cleared.");
+            TouchPoint point =
+                calibrateTouch(rawX, rawY);
 
+            handleButtonPress(point);
         }
-        else {
+    }
+    else {
 
-            // Draw green dot at touch location
-            tft.fillCircle(
-                point.x,
-                point.y,
-                3,
-                HX8357_GREEN
-            );
+        // Require a short release before another press
+        if (currentTime - lastContactTime >= RELEASE_TIME) {
+
+            touchActive = false;
         }
     }
 }
 
 // ========================================
-// Setup
+// Update Display Only When Necessary
+// ========================================
+
+void refreshDisplay() {
+
+    long currentDistanceTenths =
+        std::lround(tracker.distanceYards * 10.0);
+
+    // Redraw only if displayed distance changed
+    if (firstRender ||
+        currentDistanceTenths != previousDistanceTenths) {
+
+        updateDistance(tracker.distanceYards);
+
+        previousDistanceTenths = currentDistanceTenths;
+    }
+
+    // Redraw status only if state changed
+    if (firstRender || tracker.state != previousState) {
+
+        updateTrackingStatus(tracker.state);
+
+        previousState = tracker.state;
+    }
+
+    firstRender = false;
+}
+
+// ========================================
+// Initial Setup
 // ========================================
 
 void setup() {
@@ -143,12 +216,8 @@ void setup() {
 
     Wire.begin();
 
-    pinMode(SD_CS, OUTPUT);
-    digitalWrite(SD_CS, HIGH);
-
-    // Initialize display
-    tft.begin(HX8357D);
-    tft.setRotation(1);
+    // Initialize LCD
+    initializeDisplay();
 
     // Initialize touchscreen
     touchReady = touch.begin(TOUCH_ADDRESS, &Wire);
@@ -156,34 +225,34 @@ void setup() {
     if (!touchReady) {
 
         Serial.println("Touchscreen initialization failed.");
-
-        tft.fillScreen(HX8357_BLACK);
-        tft.setTextColor(HX8357_RED);
-        tft.setTextSize(2);
-        tft.setCursor(120, 150);
-        tft.print("TOUCHSCREEN ERROR");
-
         return;
     }
 
-    drawCalibrationScreen();
+    // Draw static interface
+    drawShotTrackerScreen();
 
-    Serial.println("Calibration test ready.");
+    // Draw initial distance and status
+    refreshDisplay();
+
+    Serial.println("Shot tracker initialized.");
 }
 
 // ========================================
-// Main Loop
+// Main Program Loop
 // ========================================
 
 void loop() {
 
-    unsigned long currentTime = millis();
-
-    if (touchReady &&
-        currentTime - previousTouchTime >= TOUCH_INTERVAL) {
-
-        previousTouchTime = currentTime;
-
-        readTouch();
+    if (!touchReady) {
+        return;
     }
+
+    // Task 1: Process touchscreen input
+    processTouch();
+
+    // Task 2: Update shot measurement
+    updateShot(tracker, currentPosition);
+
+    // Task 3: Refresh changed display elements
+    refreshDisplay();
 }
