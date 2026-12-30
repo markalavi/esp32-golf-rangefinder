@@ -55,7 +55,7 @@ COURSE_HEADERS := include/Distance.h \
 # Build Targets
 # ========================================
 
-.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger clean
+.PHONY: all test test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis clean
 
 all: $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests
 
@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger
+test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -149,3 +149,6 @@ logger_tests: $(LOG_SOURCES) include/FieldLog.h include/Battery.h include/GpsFil
 
 test-logger: logger_tests
 	python3 test/test_logger/roundtrip.py
+
+test-analysis:
+	python3 test/test_analysis/test_analysis.py

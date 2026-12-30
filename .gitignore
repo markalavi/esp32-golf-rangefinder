@@ -31,3 +31,5 @@ gps_tests
 gps_sweep
 battery_tests
 logger_tests
+reports/*.html
+reports/*.json

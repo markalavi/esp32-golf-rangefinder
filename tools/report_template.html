@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rangefinder · __SESSION__</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3ee;color:#173d35;font:15px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1120px;margin:auto;padding:30px 24px}header{background:#103e36;color:#fff;border-radius:18px;padding:26px 30px}
+nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav,small{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+nav span{color:#d4f78d}h1{font:normal clamp(28px,4vw,44px) Georgia;margin:20px 0 4px}
+p{margin:4px 0;color:#516960}header p{color:#d6e5da}h2{font-size:17px;line-height:1.25;margin:0 0 4px}
+section,article{background:white;border:1px solid #d9e2d9;border-radius:14px;padding:18px 20px;min-width:0}
+#stats,#plots{display:grid;gap:12px;margin:14px 0;grid-template-columns:repeat(4,minmax(0,1fr))}
+#plots{grid-template-columns:repeat(2,minmax(0,1fr))}#stats b{display:block;font-size:clamp(22px,3vw,30px);letter-spacing:-1px;font-weight:600}
+small{color:#52726a;letter-spacing:1px}#cursor{position:sticky;top:0;background:#e0eedf;z-index:1;padding:12px 20px}input{accent-color:#146853;width:100%;margin:8px 0 0}
+#values{font:14px/1.5 ui-monospace,monospace}svg{display:block;width:100%;font:12px system-ui;touch-action:pan-y}
+.key{display:inline-flex;align-items:center;margin-right:14px;font-size:13px}.key:before{content:"";width:10px;height:10px;background:var(--c);border-radius:50%;margin-right:6px}
+footer{font-size:13px;color:#607565;margin:12px 3px}article p{font-size:13px}button{border:1px solid #97b1a0;font:inherit;font-size:13px;background:white;color:inherit;border-radius:6px;padding:4px 10px;cursor:pointer}
+@media(max-width:760px){main{padding:10px}#stats{grid-template-columns:1fr 1fr}#plots{grid-template-columns:1fr}section,article,header{padding:14px}#values{font-size:12px}}
+@media print{#cursor,button{display:none}article{break-inside:avoid}*{print-color-adjust:exact}main{padding:0}}
+</style>
+<main>
+<header><nav><span>⌖ &nbsp; Rangefinder &nbsp; / &nbsp; Field report</span> __SESSION__</nav>
+<h1 id="title"></h1><p id="subtitle"></p></header>
+<div id="stats"></div>
+<section id="cursor"><div class="row"><strong id="time"></strong><button onclick="select(0)">First sample</button></div>
+<input aria-label="Inspect sample" id="slider" type="range" min="0" value="0"><div id="values"></div></section>
+<div id="plots"></div>
+<section><h2>Session notes</h2><div id="notes"></div></section>
+<footer>Calculated locally · Positions are relative to the first usable point · No map tiles or external requests</footer>
+</main>
+<script>
+const [s,data]=__PAYLOAD__;
+const $=id=>document.getElementById(id), last=data.length-1, sim=s.source==='sim', green='#08796b', amber='#bd5c21',blue='#3465aa';
+const fmt=(x,d=2)=>Number.isFinite(x)?x.toFixed(d):'—';
+const label=sim?'Simulated':'Filtered', extent=s.last_elapsed_s||1;
+$('title').textContent=sim?'Simulated movement test':s.stationary?'Stationary GPS test':'GPS field session';
+$('subtitle').textContent=s.samples+' samples  ·  '+fmt(s.last_elapsed_s,3)+' s elapsed  ·  '+(sim?'Position simulated, battery measured':s.usable+' accepted fixes');
+function card(title,value){let el=document.createElement('section');el.innerHTML='<small>'+title+'</small><b>'+value+'</b>';$('stats').append(el)}
+function note(t){let p=document.createElement('p');p.textContent=t;$('notes').append(p)}
+card(s.stationary?'Filtered scatter':'Displacement',s.stationary?fmt(s.point_scatter_m.rms)+' m':fmt(s.displacement_yd,1)+' yd');
+card(s.stationary?'Raw scatter':'Mean interval',s.stationary?fmt(s.raw_scatter_m.rms)+' m':fmt(s.mean_interval_ms,1)+' ms');
+card('Max interval',fmt(s.max_interval_ms,0)+' ms');
+card('Battery',s.pct?s.pct.first+' → '+s.pct.last+'%':'—');
+const charts=[];
+function plot(title,description,series,kind='time'){
+ let xy=kind==='xy', cdf=kind==='cdf';
+ const el=document.createElement('article');$('plots').append(el);
+ const lines=series.map(([key,name,color])=>{
+   let points=data.map(r=>xy?r[key]:r[key]==null?null:[r.ms/1000,r[key]]);
+   if(cdf){points=points.filter(Boolean).sort((a,b)=>a[1]-b[1]);points=points.map((p,i)=>[p[1],100*(i+1)/points.length])}
+   return {points,color,name}
+ });
+ const points=lines.flatMap(l=>l.points).filter(Boolean);
+ if(!points.length){el.remove();return}
+ const X=points.map(p=>p[0]),Y=points.map(p=>p[1]);
+ let x0=0,x1=extent,y0=Math.min(...Y),y1=Math.max(...Y);
+ const left=64,top=18,w=390,h=190;
+ if(xy){
+   const xm=(Math.min(...X)+Math.max(...X))/2, ym=(y0+y1)/2;
+   const scale=1.2*Math.max((Math.max(...X)-Math.min(...X))/w,(y1-y0)/h,1/h);
+   x0=xm-w*scale/2;x1=xm+w*scale/2;y0=ym-h*scale/2;y1=ym+h*scale/2;
+ }else if(cdf){x1=Math.max(.1,...X);y0=0;y1=100}
+ else{const pad=(y1-y0)*.1 || (series[0][0]==='v' ? .02 : 1);y0=Math.max(0,y0-pad);y1+=pad}
+ const x=v=>left+w*(v-x0)/(x1-x0),y=v=>top+h*(y1-v)/(y1-y0);
+ const tick=(v,range)=>fmt(v,range<.1?3:range<1?2:range<10?1:0);
+ let body='';
+ for(let i=0;i<=4;i++){
+  const a=top+i*h/4,b=left+i*w/4;
+  body+='<path stroke="#dfe7df" d="M'+left+' '+a+'h'+w+'"/><g fill="#54716a"><text x="55" y="'+(a+4)+'" text-anchor="end">'+tick(y1-i*(y1-y0)/4,y1-y0)+'</text><text x="'+b+'" y="230" text-anchor="middle">'+tick(x0+i*(x1-x0)/4,x1-x0)+'</text></g>';
+ }
+ for(const line of lines){
+  let path='',move=true,dots='';
+  line.points.forEach((p,i)=>{
+    if(!p){move=true;return}
+    if(!cdf&&i&&data[i].ms-data[i-1].ms>1500)move=true;
+    const pt=x(p[0]).toFixed(2)+' '+y(p[1]).toFixed(2);
+    if(xy&&s.stationary) dots+='<circle transform="translate('+pt+')" r="2.3" opacity=".55" fill="'+line.color+'"/>';
+    else path+=(move?'M':'L')+pt;
+    if(move&&!cdf&&!(xy&&s.stationary))dots+='<circle transform="translate('+pt+')" r="2.5" fill="'+line.color+'"/>';
+    move=false;
+  });
+  body+='<path d="'+path+'" fill="none" stroke="'+line.color+'" stroke-width="2.4" stroke-linejoin="round"/>'+dots;
+ }
+ el.innerHTML='<h2>'+title+'</h2><p>'+description+'</p><svg viewBox="0 0 480 244" role="img" aria-label="'+title+'">'+body+'<g class="marker"></g></svg>'+lines.map(l=>'<span class="key" style="--c:'+l.color+'">'+l.name+'</span>').join('');
+ if(cdf)return;
+ const svg=el.querySelector('svg');
+ if(!xy)svg.onpointermove=e=>{
+   const rect=svg.getBoundingClientRect(),t=((e.clientX-rect.left)*480/rect.width-left)*extent*1000/w;
+   let i=0,j=last;while(i<j){const m=(i+j)>>1;if(data[m].ms<t)i=m+1;else j=m}
+   select(i&&Math.abs(data[i-1].ms-t)<Math.abs(data[i].ms-t)?i-1:i);
+ };
+ charts.push(i=>{
+   let m=xy?'':'<path stroke="#59776b" stroke-dasharray="4 3" d="M'+x(data[i].ms/1000)+' '+top+'v'+h+'"/>';
+   for(const l of lines){const p=l.points[i];if(p)m+='<circle cx="'+x(p[0])+'" cy="'+y(p[1])+'" r="5" fill="'+l.color+'" stroke="white" stroke-width="2"/>'}
+   svg.querySelector('.marker').innerHTML=m;
+ });
+}
+function pair(a,b){return sim?[[b,label,green]]:[[a,'Raw',amber],[b,label,green]]}
+if(s.stationary){
+ plot('Stationary scatter','North (m) versus east (m), equal scales',pair('raw_xy','xy'),'xy');
+ plot('Position drift','Metres from each track’s mean over time (s)',pair('raw_radius','point_radius'));
+ plot('Scatter distribution','Percent within each radius (m) of the track mean',pair('raw_radius','point_radius'),'cdf');
+}else{
+ plot('Distance from start','Straight-line yards over elapsed time (s)',pair('raw_yd','yd'));
+ plot('Local track','North (m) versus east (m), equal scales',pair('raw_xy','xy'),'xy');
+}
+plot('Battery voltage','Volts over elapsed time (s) · gauge refreshes every 5 s',[['v','Voltage',blue]]);
+plot('Sample interval','Milliseconds between rows over elapsed time (s)',[['dt','Interval',green]]);
+if(!sim){
+ plot('Satellites','Reported count over elapsed time (s)',[['sats','Satellites',green]]);
+ plot('Satellite geometry','Horizontal dilution of precision over time (s)',[['hdop','HDOP',blue]]);
+}
+if(s.pct&&s.pct.minimum!==s.pct.maximum)plot('Battery charge','Estimated percentage over elapsed time (s)',[['pct','Charge',green]]);
+function select(i){
+ for(const draw of charts)draw(i);
+ $('slider').value=i;
+ const r=data[i];
+ $('time').textContent='Sample '+(i+1)+' of '+data.length+'  ·  '+fmt(r.ms/1000,3)+' s';
+ $('values').textContent=[r.status,fmt(r.yd,1)+' yd from start',fmt(r.v,3)+' V',fmt(r.pct,0)+'%',fmt(r.dt,0)+' ms'].join('   ·   ');
+ if(!sim)$('values').textContent+=' · '+fmt(r.sats,0)+' sats · HDOP '+fmt(r.hdop);
+}
+$('slider').max=last;$('slider').oninput=e=>select(Number(e.target.value));select(last);
+note('Rows by status: '+Object.entries(s.statuses).map(([k,v])=>k+' '+v).join(' · '));
+note(fmt(s.span_s,3)+' s from first to last sample. '+s.gaps_over_1500ms+' intervals longer than 1.5 s.');
+if(s.mv)note('Battery range '+fmt(s.mv.minimum/1000,3)+'–'+fmt(s.mv.maximum/1000,3)+' V. Repeated gauge values are expected.');
+if(sim)note('Simulated coordinates bypass the GPS filter. This run verifies recording and movement only.');
+if(!s.usable)note('No accepted positions. Distance and location plots are unavailable.');
+if(s.known_yd!=null)note('Expected '+s.known_yd+' yd. Signed difference '+fmt(s.signed_error_yd,4)+' yd.');
+if(s.stationary){
+ note('RMS scatter is measured around each track’s own mean. '+(s.scatter_reduction_pct==null?'The raw track has zero scatter.':('Filtering '+(s.scatter_reduction_pct>=0?'reduced':'increased')+' RMS scatter by '+fmt(Math.abs(s.scatter_reduction_pct),1)+'%.'))+' A tighter cluster may still be offset from true position.');
+ note('95th percentile radius: '+fmt(s.raw_scatter_m.p95)+' m raw and '+fmt(s.point_scatter_m.p95)+' m filtered.');
+ if(s.raw_reference_m)note('RMS error to supplied reference: '+fmt(s.raw_reference_m.rms)+' m raw and '+fmt(s.point_reference_m.rms)+' m filtered.');
+}
+for(const w of s.stops)note('Stop '+w.start+'–'+w.end+' s. Estimated settling time: '+(w.settling_s==null?'not observed':fmt(w.settling_s)+' s')+' (three fixes within one yard of the final five-second mean).');
+</script></html>
