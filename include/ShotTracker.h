@@ -1,11 +1,7 @@
 #ifndef SHOTTRACKER_H
 #define SHOTTRACKER_H
+#include "Coordinate.h"
 
-// Geographic coordinate
-struct Coordinate {
-    double latitude;
-    double longitude;
-};
 
 // Possible shot tracking states
 enum class ShotState {

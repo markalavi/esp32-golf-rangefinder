@@ -8,6 +8,7 @@
 #include "ShotTracker.h"
 #include "TouchInput.h"
 #include "Display.h"
+#include "MapDisplay.h"
 #include "GolfCourse.h"
 #include "courses/JonesCreek.h"
 
@@ -41,7 +42,7 @@ constexpr GolfHole currentHole = JonesCreek::HOLE_8;
 
 constexpr Coordinate SIM_START = currentHole.whiteTee;
 
-constexpr double SIM_STEP = 0.0001;
+constexpr double SIM_STEP_YARDS = 12.16;
 
 // ========================================
 // Hardware Objects
@@ -222,6 +223,10 @@ void changeScreen(Screen newScreen) {
 
     switch (currentScreen) {
 
+        case Screen::HOLE_MAP:
+            HoleMap::open(SIMULATION_MODE);
+            break;
+
         case Screen::RANGEFINDER:
 
             drawRangefinderScreen(
@@ -265,7 +270,9 @@ bool buttonPressed(
 
 void handleRangefinderInput(TouchPoint point) {
 
-    if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
+    if (buttonPressed(point, MAP_BUTTON)) {
+        changeScreen(Screen::HOLE_MAP);
+    } else if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
 
         changeScreen(Screen::SHOT_TRACKER);
 
@@ -328,11 +335,12 @@ void handleShotTrackerInput(TouchPoint point) {
     else if (SIMULATION_MODE &&
              buttonPressed(point, MOVE_BUTTON)) {
 
-        currentPosition.latitude -= SIM_STEP;
+        currentPosition = HoleMap::advance(
+            currentPosition, currentHole.green.center, SIM_STEP_YARDS);
 
         updateCalculations();
 
-        Serial.println("Simulated movement south.");
+        Serial.println("Simulated movement toward center.");
     }
 
     // RESET SIMULATED GPS
@@ -358,6 +366,13 @@ void handleButtonPress(TouchPoint point) {
         case Screen::RANGEFINDER:
 
             handleRangefinderInput(point);
+            break;
+
+        case Screen::HOLE_MAP:
+            if (point.y < HoleMap::top && point.x < 105)
+                changeScreen(Screen::RANGEFINDER);
+            else
+                HoleMap::tap(point.x, point.y);
 
             break;
 
@@ -564,6 +579,10 @@ void refreshDisplay() {
         case Screen::RANGEFINDER:
 
             refreshRangefinder();
+            break;
+
+        case Screen::HOLE_MAP:
+            HoleMap::render(currentHole, currentPosition, hasValidGPS());
 
             break;
 

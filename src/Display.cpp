@@ -64,8 +64,13 @@ const Button RESET_BUTTON = {
 // Navigation Buttons
 // ========================================
 
+const Button MAP_BUTTON = {
+    12, 252, 222, 56,
+    "HOLE MAP", COLOR_BLUE
+};
+
 const Button TRACK_SHOT_BUTTON = {
-    12, 252, 456, 56,
+    246, 252, 222, 56,
     "TRACK SHOT", COLOR_DARKGREEN
 };
 
@@ -420,6 +425,7 @@ void drawRangefinderScreen(
     );
 
     // Navigation button
+    drawButton(MAP_BUTTON);
     drawButton(TRACK_SHOT_BUTTON);
 }
 

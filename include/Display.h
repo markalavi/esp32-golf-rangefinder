@@ -14,7 +14,8 @@
 
 enum class Screen {
     RANGEFINDER,
-    SHOT_TRACKER
+    SHOT_TRACKER,
+    HOLE_MAP
 };
 
 // ========================================
@@ -47,6 +48,7 @@ extern const Button RESET_BUTTON;
 // Navigation Buttons
 // ========================================
 
+extern const Button MAP_BUTTON;
 extern const Button TRACK_SHOT_BUTTON;
 extern const Button BACK_BUTTON;
 
