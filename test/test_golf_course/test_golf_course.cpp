@@ -12,6 +12,9 @@
 constexpr double DISTANCE_TOLERANCE = 0.01;
 
 constexpr GolfHole hole = JonesCreek::HOLE_8;
+static_assert(JonesCreek::findGreen(0) == nullptr);
+static_assert(JonesCreek::findGreen(19) == nullptr);
+static_assert(JonesCreek::findGreen(8)->par == 5);
 
 // ========================================
 // Test 1: Distance to Front

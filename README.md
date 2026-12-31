@@ -42,6 +42,6 @@ The default firmware uses live GPS. To try the UI indoors, set `SIMULATION_MODE`
 
 [main.cpp](src/main.cpp) coordinates input, GPS, logging and rendering. [Distance](src/Distance.cpp), [shot tracking](src/ShotTracker.cpp) and [green yardages](src/GolfCourse.cpp) run on both the ESP32 and the desktop test runner.
 
-- **Course geometry** · [Import and review the offline map](data/hole8/README.md). The device draws polygons from the generated C++ header.
+- **Course geometry** · [Add green targets](data/README.md) or [import and review the offline map](data/hole8/README.md). The device draws polygons from the generated C++ header.
 - **Position filtering** · [Simulate movement](docs/GPS_FILTER.md) and [replay field recordings](docs/FIELD_REPLAY.md) to compare stationary scatter and settling time. Low scatter alone cannot establish absolute accuracy.
 - **Field diagnostics** · [Record and export](docs/LOGGING.md), [analyze sessions](docs/ANALYSIS.md) and [check sampling intervals](docs/TIMING.md). Keep personal location logs under the ignored `gps_logs/` directory.

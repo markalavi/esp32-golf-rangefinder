@@ -79,6 +79,7 @@ test-shot: $(SHOT_TARGET)
 	./$(SHOT_TARGET)
 
 test-course: $(COURSE_TARGET)
+	python3 -m unittest discover -s test/test_golf_course -p test_greens.py
 	./$(COURSE_TARGET)
 
 # ========================================
@@ -107,9 +108,11 @@ test-map: map_tests
 
 .PHONY: course-data check-course
 course-data:
+	python3 tools/build_greens.py
 	python3 tools/import_hole.py
 
 check-course:
+	python3 tools/build_greens.py --check
 	python3 tools/import_hole.py --check
 
 HAZARD_SOURCES := src/Hazard.cpp src/HoleMap.cpp src/Distance.cpp test/test_hazard/test_hazard.cpp
