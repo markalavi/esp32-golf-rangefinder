@@ -79,7 +79,7 @@ test-shot: $(SHOT_TARGET)
 	./$(SHOT_TARGET)
 
 test-course: $(COURSE_TARGET)
-	python3 -m unittest discover -s test/test_golf_course -p test_greens.py
+	python3 -m unittest discover -s test/test_golf_course -p "test_*.py"
 	./$(COURSE_TARGET)
 
 # ========================================
@@ -183,3 +183,7 @@ test-navigation: navigation_tests
 # Retain the original high-noise performance target as a separate benchmark.
 check-jitter: gps_tests
 	./gps_tests --check-jitter
+
+.PHONY: review-course
+review-course:
+	python3 tools/collect_greens.py

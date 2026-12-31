@@ -37,3 +37,6 @@ timing_tests
 timing_replay
 field_replay
 navigation_tests
+
+# Generated course review and draft coordinates
+/reports/course/
