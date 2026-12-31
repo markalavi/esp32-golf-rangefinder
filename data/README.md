@@ -4,7 +4,7 @@ Edit [jones_creek.csv](jones_creek.csv). Leave an unknown hole blank. Each compl
 
 Run `make course-data` to regenerate the headers, then `make check-course test`. Review and commit the CSV and generated header together. The generator checks the region and completeness, but cannot verify the points on the ground.
 
-`JonesCreek::findGreen(number)` returns a pointer to the targets or `nullptr` for missing data. The current UI still opens Hole 8. Only Hole 8 has [map geometry](hole8/README.md). Its existing simulation anchor stays in the map manifest. If its center changes, update the manifest too and review the regenerated map.
+`JonesCreek::findGreen(number)` returns a pointer to the targets or `nullptr` for missing data. The UI starts on Hole 1 after course selection. All 18 holes have [detailed maps](../docs/MAP.md). Hole 8 keeps its original simulation anchor in the map manifest. If its center changes, update the manifest too and review the regenerated map.
 
 ## Collect green candidates from OpenStreetMap
 

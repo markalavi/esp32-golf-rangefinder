@@ -97,27 +97,30 @@ test: test-round test-distance test-shot test-course test-map test-hazard test-g
 # ========================================
 
 clean:
-	rm -f round_tests $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay field_replay gps_sweep navigation_tests
+	rm -f detail_tests round_tests $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay field_replay gps_sweep navigation_tests
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
-map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
+map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Details.h Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(MAP_SOURCES) -o map_tests
 
-test-map: map_tests
+test-map: map_tests detail_tests
 	./map_tests
+	./detail_tests
 
 .PHONY: course-data check-course
 course-data:
 	python3 tools/build_greens.py
 	python3 tools/import_hole.py
+	python3 tools/build_details.py
 
 check-course:
 	python3 tools/validate_course.py
 	python3 tools/build_greens.py --check
 	python3 tools/import_hole.py --check
+	python3 tools/build_details.py --check
 
 HAZARD_SOURCES := src/Hazard.cpp src/HoleMap.cpp src/Distance.cpp test/test_hazard/test_hazard.cpp
-hazard_tests: $(HAZARD_SOURCES) $(COURSE_HEADERS) include/Hazard.h include/HoleMap.h include/courses/Jones8Geometry.h Makefile
+hazard_tests: $(HAZARD_SOURCES) $(COURSE_HEADERS) include/Hazard.h include/HoleMap.h include/courses/Details.h Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(HAZARD_SOURCES) -o $@
 
 test-hazard: hazard_tests
@@ -195,3 +198,7 @@ test-round: round_tests
 
 round_tests: test/test_round/test_round.cpp src/Round.cpp src/GolfCourse.cpp src/Distance.cpp include/Round.h include/TouchInput.h include/courses/Overviews.h $(COURSE_HEADERS) Makefile
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) -o $@
+
+DETAIL_SOURCES := src/Distance.cpp src/HoleMap.cpp src/Hazard.cpp src/Round.cpp test/test_map/test_course_maps.cpp
+detail_tests: $(DETAIL_SOURCES) $(COURSE_HEADERS) include/Hazard.h include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/Round.h include/courses/Details.h include/courses/Overviews.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) $(DETAIL_SOURCES) -o $@

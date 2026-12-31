@@ -13,7 +13,8 @@ constexpr uint16_t bg=0x0841, white=0xffff, mint=0xa7ef, yellow=0xff04;
 constexpr uint16_t rough=0x0985;
 constexpr int stripH=47;
 static_assert(height % stripH == 0, "Use full strips");
-Pixel cursor={centerX,axisY};
+Pixel cursor{};
+int activeHole=0;
 bool selected=false, dirty=true;
 
 
@@ -32,7 +33,9 @@ uint16_t terrainColor(CourseArt::Kind layer) {
         case Kind::apron: return 0x34ed;
         case Kind::green: return 0xa6ee;
         case Kind::bunker: return 0xff13;
-        case Kind::water: return 0x4cfb;
+        case Kind::water:
+        case Kind::stream: return 0x4cfb;
+        case Kind::route: return 0x8776;
     }
     return rough;
 }
@@ -47,8 +50,9 @@ void dashed(Adafruit_GFX& g,int x,int y,int u,int v,uint16_t color) {
 Camera camera;
 constexpr int bunkerX=365;
 constexpr uint16_t sand=0xff13, orange=0xfc40;
-bool bunkerSelected=false, bunkerAvailable=false;
-Pixel bunkerAim{};
+// Zero means no bunker shortcut. Positive values are 1-based.
+unsigned bunkerCount=0, bunkerIndex=0;
+bool aimPending=false;
 Hazard::Reading hazard;
 
 // Project entry and exit only for drawing. Yardages never use screen pixels.
@@ -79,7 +83,7 @@ void controls() {
     button(autoX,69,"AUTO",camera.automatic?0x03e0:0x4208,48);
     tft.fillRect(87,0,123,47,bg);
     char title[20];
-    snprintf(title,sizeof title,"HOLE 08 %dx",camera.zoom);
+    snprintf(title,sizeof title,"HOLE %02d %dx",activeHole,camera.zoom);
     label(90,5,2,white,title);
     label(90,29,1,simulation?yellow:mint,simulation?"SIM":"GPS");
     label(135,29,1,camera.automatic?mint:yellow,camera.automatic?"FOLLOW":"MANUAL");
@@ -88,20 +92,23 @@ void controls() {
 int rounded(double x) { return int(std::lround(x)); }
 
 void drawMap(const Projection& proj,const GolfHole& h,Pixel player,bool onHole) {
+    const auto& layout=CourseArt::holes[proj.holeNumber()-1];
     static GFXcanvas16 g(480,stripH);
     static CourseArt::Layer layer(proj);
     if (!g.getBuffer()) {
         label(15,112,2,yellow,"Map buffer unavailable");
         return;
     }
+    layer.load(proj);
     layer.apply(camera);
-    Pixel t=camera.screen(cursor), c=camera.screen(greenPoint);
+    Pixel t=camera.screen(cursor), c=camera.screen(camera.green);
     Pixel front=camera.screen(proj.project(h.green.front));
     Pixel back=camera.screen(proj.project(h.green.back));
     const int cx=rounded(c.x),cy=rounded(c.y),tx=rounded(t.x),ty=rounded(t.y);
     const int px=rounded(player.x),py=rounded(player.y);
     const double scale=proj.pixelsPerYard()*camera.zoom;
-    const int step=100/camera.zoom;
+    int step=100/camera.zoom;
+    if(step*scale>175) step=camera.zoom==1?50:(camera.zoom==2?25:10);
     for(int offset=0; offset<height; offset+=stripH) {
         int y=-offset;
         g.fillScreen(rough);
@@ -110,6 +117,14 @@ void drawMap(const Projection& proj,const GolfHole& h,Pixel player,bool onHole) 
         g.setTextColor(mint);
         layer.draw(offset,offset+stripH,[&](CourseArt::Kind k,int x0,int x1,int row) {
             g.drawFastHLine(x0,row-offset,x1-x0+1,terrainColor(k));
+        });
+        layer.lines([&](CourseArt::Kind k,float a,float b,float u,float v) {
+            if(k==CourseArt::Kind::stream) {
+                g.drawLine(rounded(a),rounded(b)+y,rounded(u),rounded(v)+y,terrainColor(k));
+                g.drawLine(rounded(a),rounded(b)+y+1,rounded(u),rounded(v)+y+1,terrainColor(k));
+            } else if(!selected && camera.zoom==1) {
+                dashed(g,rounded(a),rounded(b)+y,rounded(u),rounded(v)+y,terrainColor(k));
+            }
         });
         // A dashed line still points toward a target outside the current view.
         if(selected) dashed(g,tx,y+ty,cx,y+cy,yellow);
@@ -134,7 +149,7 @@ void drawMap(const Projection& proj,const GolfHole& h,Pixel player,bool onHole) 
         }
 
         hazardMarks(g,y);
-        if(camera.zoom==1) {
+        if(camera.zoom==1 && layout.ruler) {
             g.setCursor(12,y+9);
             g.print("JONES CREEK");
             for(int dist=100;dist<=300;dist+=100) {
@@ -159,10 +174,20 @@ void drawMap(const Projection& proj,const GolfHole& h,Pixel player,bool onHole) 
         g.setCursor(6,y+177);
         g.print("(c) OpenStreetMap contributors | openstreetmap.org/copyright");
         g.setCursor(382,y+177);
-        g.print("GREEN APPROX.");
+        g.print(layout.provisional?"GREEN APPROX.":"EST. YARDAGES");
         tft.drawRGBBitmap(0,top+offset,g.getBuffer(),480,stripH);
     }
 }
+}
+
+void resetHole() {
+    activeHole=0;
+    finger=Gesture{};
+    camera=Camera{};
+    selected=aimPending=false;
+    bunkerCount=bunkerIndex=0;
+    hazard={};
+    headerDirty=dirty=dirtyFooter=true;
 }
 
 void open(bool simulated) {
@@ -178,9 +203,10 @@ void open(bool simulated) {
 void press(int x,int y) {
     if(y<top) {
         if(x>=centerButtonX) {
-            selected=bunkerSelected=false;
+            selected=aimPending=false;
+            bunkerIndex=0;
             dirtyFooter=true;
-            cursor=greenPoint;
+            cursor=camera.green;
             camera.automatic=true;
         } else if(x>=autoX) {
             camera.automatic=true;
@@ -190,10 +216,11 @@ void press(int x,int y) {
         dirty=headerDirty=true;
     } else if(y<top+mapRows) {
         finger.begin({double(x),double(y-top)},camera);
-    } else if(y>=240 && x>=bunkerX && bunkerAvailable) {
-        // A reproducible aim inside the sand without requiring a precise tap.
-        selected=bunkerSelected=!bunkerSelected;
-        cursor=selected?bunkerAim:greenPoint;
+    } else if(y>=240 && x>=bunkerX && bunkerCount) {
+        // Cycle all mapped bunkers, then restore the green center.
+        bunkerIndex=(bunkerIndex+1)%(bunkerCount+1);
+        selected=aimPending=bunkerIndex!=0;
+        if(!selected) cursor=camera.green;
         dirtyFooter=dirty=true;
     }
 }
@@ -205,7 +232,8 @@ void move(int x,int y) {
 }
 void release() {
     if(finger.end(cursor)) {
-        bunkerSelected=false;
+        bunkerIndex=0;
+        aimPending=false;
         dirtyFooter=true;
         selected=true;
         dirty=true;
@@ -222,9 +250,16 @@ void metric(int x,const char* title,int value,uint16_t color) {
 }
 void footer(bool valid,bool onHole,bool inside,bool visible,int distance,int remaining) {
     tft.fillRect(0,236,480,84,bg);
-    if(bunkerAvailable) {
-        tft.fillRoundRect(bunkerX,244,110,66,7,bunkerSelected?0x19ea:0x4208);
-        label(384,269,2,bunkerSelected?white:sand,bunkerSelected?"CENTER":"BUNKER");
+    if(bunkerCount) {
+        tft.fillRoundRect(bunkerX,244,110,66,7,bunkerIndex?0x19ea:0x4208);
+        if(!bunkerIndex) label(384,269,2,sand,"BUNKER");
+        else {
+            char index[20];
+            snprintf(index,sizeof index,"SAND %u/%u",bunkerIndex,bunkerCount);
+            label(393,254,1,sand,index);
+            if(bunkerIndex==bunkerCount) label(384,276,2,white,"CENTER");
+            else label(396,276,2,white,"NEXT");
+        }
     }
     char note[64];
     const char* name=hazard.type==Hazard::Type::Sand?"BUNKER":"WATER";
@@ -256,7 +291,24 @@ void footer(bool valid,bool onHole,bool inside,bool visible,int distance,int rem
 }
 
 void render(const GolfHole& h,Coordinate player,bool valid) {
-    static const Projection proj(h);
+    const Projection proj(h);
+    const bool switched=activeHole!=h.holeNumber;
+    if(switched) {
+        resetHole();
+        activeHole=h.holeNumber;
+        cursor=camera.green=proj.green();
+        const auto& data=CourseArt::holes[activeHole-1];
+        for(unsigned i=0;i<data.count;++i)
+            if(CourseArt::rings[data.first+i].kind==CourseArt::Kind::bunker) ++bunkerCount;
+    }
+    if(aimPending) {
+        if(!Hazard::bunkerPoint(proj,cursor,bunkerIndex-1)) {
+            bunkerIndex=0;
+            cursor=camera.green;
+            selected=false;
+        }
+        aimPending=false;
+    }
     Pixel world=valid?proj.project(player):Pixel{-1,-1};
     const int oldZoom=camera.zoom;
     const Pixel oldFocus=camera.focus;
@@ -275,13 +327,11 @@ void render(const GolfHole& h,Coordinate player,bool valid) {
     Coordinate target=selected?proj.unproject(cursor):h.green.center;
     // Recompute only on position, aim or fix changes. A subpixel GPS change
     // can move a line on or off the lip, even when rounded yardages agree.
-    static bool initialized=false, hadFix=false;
+    static bool hadFix=false;
     static Pixel priorOrigin{}, priorAim{};
-    if(!initialized) bunkerAvailable=Hazard::bunkerPoint(proj,bunkerAim);
-    bool changed=!initialized || valid!=hadFix ||
+    bool changed=switched || valid!=hadFix ||
         priorOrigin.x!=world.x || priorOrigin.y!=world.y ||
         priorAim.x!=cursor.x || priorAim.y!=cursor.y;
-    initialized=true;
     if(!dirty && !changed) return;
     if(changed) {
         hazard=onHole?Hazard::measure(proj,world,cursor):Hazard::Reading{};

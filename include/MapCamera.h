@@ -13,6 +13,7 @@ struct Camera {
     int zoom=1;
     bool automatic=true;
     Pixel focus=middle;
+    Pixel green=greenPoint;
 
     Pixel screen(Pixel world) const {
         return {middle.x+(world.x-focus.x)*zoom,middle.y+(world.y-focus.y)*zoom};
@@ -24,10 +25,10 @@ struct Camera {
         return p.x>=0 && p.x<480 && p.y>=0 && p.y<mapRows;
     }
     void centerOn(Pixel p) {
-        // Permit a small margin beyond the end of the green at high zoom.
+        // Allow high zoom to reach either edge of a dogleg.
         if (zoom==1) { focus=middle; return; }
-        focus.x=std::fmax(25,std::fmin(452,p.x));
-        focus.y=std::fmax(48,std::fmin(137,p.y));
+        focus.x=std::fmax(0,std::fmin(479,p.x));
+        focus.y=std::fmax(0,std::fmin(173,p.y));
     }
     void manualZoom(int direction, Pixel target, bool selected) {
         int next=direction>0 ? zoom*2 : zoom/2;
@@ -35,7 +36,7 @@ struct Camera {
         Pixel anchor=focus;
         if (direction>0) {
             if(selected && visible(screen(target))) anchor=target;
-            else if(zoom==1) anchor=greenPoint;
+            else if(zoom==1) anchor=green;
         }
         automatic=false;
         zoom=next;
@@ -48,10 +49,12 @@ struct Camera {
         int desired=remaining <= (zoom==4?110:95) ? 4 :
                     remaining <= (zoom>=2?240:220) ? 2 : 1;
         // Reduce magnification for shots well to the side of the green.
-        double lateral=std::abs(player.y-axisY);
-        while(desired>1 && lateral*desired > (zoom>=desired ? 120 : 108)) desired/=2;
+        const double lateral=std::abs(player.y-green.y);
+        const double along=std::abs(player.x-green.x);
+        while(desired>1 && (lateral*desired > (zoom>=desired ? 120 : 108) ||
+                           along*desired > (zoom>=desired ? 438 : 420))) desired/=2;
         // At high zoom keep the green, player and landing area in view.
-        Pixel aim={(player.x+centerX)/2,(player.y+axisY)/2};
+        Pixel aim={(player.x+green.x)/2,(player.y+green.y)/2};
         if(desired!=zoom || std::abs(aim.x-focus.x)*desired>=5 ||
            std::abs(aim.y-focus.y)*desired>=5) {
             zoom=desired;

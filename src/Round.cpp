@@ -29,7 +29,7 @@ void Session::tap(TouchPoint p) {
         else if(next.has(p) && number<count) ++number;
         else if(holes.has(p)) screen=Screen::HOLES;
         else if(shot.has(p)) screen=Screen::SHOT_TRACKER;
-        else if(map.has(p) && number==8) screen=Screen::HOLE_MAP;
+        else if(map.has(p)) screen=Screen::HOLE_MAP;
         break;
     case Screen::HOLES:
         if(back.has(p)) screen=Screen::RANGEFINDER;

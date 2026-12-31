@@ -1,36 +1,54 @@
 #pragma once
 #include "MapCamera.h"
-#include "courses/Jones8Geometry.h"
+#include "courses/Details.h"
 
 // Project once. Paint inclusive spans into a TFT strip or a host test buffer.
 namespace CourseArt {
 class Layer {
     struct XY { float x,y; };
-    XY original[sizeof(points)/sizeof(points[0])];
-    XY screen[sizeof(points)/sizeof(points[0])];
+    XY original[maxVertices];
+    XY screen[maxVertices];
+    const Geometry* data=nullptr;
 public:
-    explicit Layer(const HoleMap::Projection& proj) {
-        unsigned i=0;
-        for(const auto& p: points) {
+    explicit Layer(const HoleMap::Projection& proj) { load(proj); }
+    void load(const HoleMap::Projection& proj) {
+        const Geometry* next=&holes[proj.holeNumber()-1];
+        if(data==next) return;
+        data=next;
+        for(unsigned i=0;i<data->vertices;++i) {
+            const auto& p=points[data->base+i];
             auto q=proj.project({p.lat * 1e-7,p.lon * 1e-7});
             original[i]=screen[i]=XY{float(q.x),float(q.y)};
-            ++i;
         }
     }
 
     // Transform vertices before rasterizing to preserve detail at 4x.
     void apply(const HoleMap::Camera& camera) {
-        for(unsigned i=0;i<sizeof(screen)/sizeof(screen[0]);++i) {
+        for(unsigned i=0;i<data->vertices;++i) {
             auto p=camera.screen({original[i].x,original[i].y});
             screen[i]={float(p.x),float(p.y)};
+        }
+    }
+
+    // Open polylines have no far bank and must never be filled as polygons.
+    template<class Draw>
+    void lines(Draw draw) const {
+        for(unsigned k=0;k<data->count;++k) {
+            const Ring& ring=rings[data->first+k];
+            if(ring.kind!=Kind::route && ring.kind!=Kind::stream) continue;
+            const XY* v=screen+(ring.start-data->base);
+            for(unsigned j=1;j<ring.count;++j)
+                draw(ring.kind,v[j-1].x,v[j-1].y,v[j].x,v[j].y);
         }
     }
 
     template<class Paint>
     void draw(int firstRow, int endRow, Paint paint) const {
         float crossings[maxRing];
-        for(const Ring& ring: rings) {
-            const XY* v=screen+ring.start;
+        for(unsigned k=0;k<data->count;++k) {
+            const Ring& ring=rings[data->first+k];
+            if(ring.kind==Kind::route || ring.kind==Kind::stream) continue;
+            const XY* v=screen+(ring.start-data->base);
             for(int row=firstRow;row<endRow;++row) {
                 const float y=row+0.5f;
                 unsigned count=0;

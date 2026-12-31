@@ -23,5 +23,5 @@ struct Reading {
 // Trace against the current course's unrounded OSM vertices. Use the green
 // center when no target is selected. Map pan and zoom never enter this API.
 Reading measure(const HoleMap::Projection& projection, Pixel player, Pixel aim);
-bool bunkerPoint(const HoleMap::Projection& projection, Pixel& out);
+bool bunkerPoint(const HoleMap::Projection& projection, Pixel& out, unsigned index=0);
 }

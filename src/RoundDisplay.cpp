@@ -236,11 +236,9 @@ void overview(int number, Coordinate position,bool valid,bool force) {
         paint(g,m,y);
         g.setTextWrap(false);
         g.setTextColor(white);
-        if(number==8 || outside) {
-            g.setCursor(7,7-y);
-            g.print(number==8?"TAP FOR DETAIL":"PLAYER OFF MAP");
-            if(number==8 && outside) g.print("  /  PLAYER OFF MAP");
-        }
+        g.setCursor(7,7-y);
+        g.print("TAP FOR DETAIL");
+        if(outside) g.print("  /  PLAYER OFF MAP");
         g.fillCircle(px,py-y,7,white);
         g.fillCircle(px,py-y,5,0x227f);
         g.fillRect(0,198-y,map.w,12,bg);

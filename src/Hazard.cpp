@@ -1,5 +1,5 @@
 #include "Hazard.h"
-#include "courses/Jones8Geometry.h"
+#include "courses/Details.h"
 #include <algorithm>
 #include <cmath>
 
@@ -74,7 +74,9 @@ Reading measure(const HoleMap::Projection& projection,Pixel player,Pixel aim) {
     Reading nearest;
     Pixel poly[maxRing];
     double best=1e30;
-    for(const auto& ring:CourseArt::rings) {
+    const auto& data=CourseArt::holes[projection.holeNumber()-1];
+    for(unsigned i=0;i<data.count;++i) {
+        const auto& ring=CourseArt::rings[data.first+i];
         if(ring.kind!=CourseArt::Kind::bunker && ring.kind!=CourseArt::Kind::water) continue;
         vertices(projection,ring,poly);
         const auto hit=intersect(poly,ring.count,player,aim);
@@ -94,12 +96,15 @@ Reading measure(const HoleMap::Projection& projection,Pixel player,Pixel aim) {
     return nearest;
 }
 
-bool bunkerPoint(const HoleMap::Projection& projection,Pixel& out) {
-    // Hole 8 has one mapped bunker. A polygon centroid can be outside a
+bool bunkerPoint(const HoleMap::Projection& projection,Pixel& out,unsigned index) {
+    // A polygon centroid can be outside a
     // concave shape. Choose an interior point away from its edges instead.
     Pixel poly[maxRing];
-    for(const auto& r:CourseArt::rings) {
+    const auto& data=CourseArt::holes[projection.holeNumber()-1];
+    for(unsigned k=0;k<data.count;++k) {
+        const auto& r=CourseArt::rings[data.first+k];
         if(r.kind!=CourseArt::Kind::bunker) continue;
+        if(index) { --index; continue; }
         vertices(projection,r,poly);
         Pixel lo=poly[0],hi=poly[0];
         for(unsigned i=1;i<r.count;++i) {
@@ -120,7 +125,7 @@ bool bunkerPoint(const HoleMap::Projection& projection,Pixel& out) {
             }
             if(closest>best) { best=closest; out=q; }
         }
-        if(best>0) return true;
+        return best>0;
     }
     return false;
 }

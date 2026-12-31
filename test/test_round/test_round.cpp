@@ -50,10 +50,8 @@ int main() {
         s.tap(tapAt(cell(n)));
         assert(s.number==n && s.screen==Screen::RANGEFINDER);
         s.tap(tapAt(map));
-        if(n==8) {
-            assert(s.screen==Screen::HOLE_MAP);
-            s.tap(tapAt(back));
-        }
+        assert(s.screen==Screen::HOLE_MAP);
+        s.tap(tapAt(back));
         assert(s.screen==Screen::RANGEFINDER);
         s.tap(tapAt(shot));
         assert(s.screen==Screen::SHOT_TRACKER);

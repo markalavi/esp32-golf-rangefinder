@@ -14,7 +14,7 @@ GROUPS = [(1135813702,1135813707),(1135813709,1135813717),(1135813719,1135813724
 WATER = [301418441,301418443,584472168,1135577824,1135810807]
 
 
-def generate(path):
+def generate(path, details=None):
     nodes, ways = read_xml(path)
     targets, anchor = read_targets(DATA)
     points, rings, maps = [], [], []
@@ -69,7 +69,10 @@ def generate(path):
                 layers.append(('stream',coords(wid)))
         order.append('stream')
         layers.append(('route', route[:-1]+[center]))
-        for kind, ring in sorted(layers, key=lambda pair:order.index(pair[0])):
+        layers.sort(key=lambda pair:order.index(pair[0]))
+        if details is not None:
+            details.append((number,start,center,layers,ways[gid][0].get("golf")!="green"))
+        for kind, ring in layers:
             vs = []
             for p in map(pixel,ring):
                 if not vs or p!=vs[-1]:

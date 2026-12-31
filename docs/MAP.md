@@ -4,11 +4,36 @@ Home opens the course list through **Select course**. Selecting Jones Creek star
 
 All 18 overviews use compiled OpenStreetMap polygons rotated with play toward the upper right. The dashed path follows the mapped route. The flag marks the stored center. Yardages use the GPS position and three fixed targets, independent of the route. The overview is illustrative and may omit hazards. A missing fix hides distances and the blue player marker. The top bar reports simulation, no fix or the satellite count. Recording controls and detailed GPS status are on Home.
 
-To rebuild the compiled overviews after changing target centers, download the full XML export linked in [the data guide](../data/README.md) and run `python3 tools/build_overviews.py /path/to/export.osm`. The small green-only extract lacks bunkers and fairways. Inspect the way groups when updating the export. The checked-in overview header builds offline. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+## Interactive maps
 
-## Hole 8 detail
+Tap any overview to expand it. The starting position is on the left and the green is on the right. North varies by hole. At 1× the muted dashed route shows the hole layout. The white line shows your direct aim, which can cross a hazard even if the route goes around it. Front and carry refer to the nearest mapped hazard on that direct line. The target-to-center leg is separate.
 
-For this walkthrough, set `SIMULATION_MODE` to `true` in `src/main.cpp` and rebuild. The default is live GPS. HOLE MAP below means tapping the overview map on Hole 8. The view is rotated so the white tee is on the left and the center of the green is on the right. North is not up. No new hardware or libraries are needed.
+Changing holes clears the target, pan, zoom and bunker selection. Moving between the same hole’s overview, shot tracker and detail retains them. With no fix you can still inspect the map and select a target. Distances from the player return when a valid fix arrives.
+
+Tap **BUNKER** to aim inside the first mapped bunker. **NEXT** cycles through the remaining bunkers in source order. **CENTER** restores center aim. The index describes the aim point. The nearest hazard on the line could be water or a different bunker. Hole 14 has no bunker shortcut. Blue stream lines show a watercourse with no mapped width. Only closed water polygons supply carry yardages.
+
+### Indoor checks across holes
+
+Use simulation and a cleared shot tracker for the following checks.
+
+| Hole | Action | Expected result |
+| --- | --- | --- |
+| 2 | Expand the overview | Center 214, water front 145 and carry 191 yards |
+| 2 | Tap the line well before the pond | Two legs and no water crossing |
+| 9 | Tap BUNKER, then NEXT | Six available bunker aims, then CENTER |
+| 11 | Switch from Hole 9 and open the map | Fresh automatic view with a dogleg and water, no old crosshair |
+| 14 | Tap, zoom and drag | Stable target yardages and no bunker shortcut |
+| 18 | Return to the overview | Hole 18 stays selected |
+
+### Rebuilding the data
+
+Run `make course-data` and `make check-course test` offline. The overview and interactive headers come from the same feature groups in `data/osm/jones_maps.osm`. The detail renderer projects geographic coordinates stored as integers in units of 0.0000001 degrees. It keeps two vertex buffers for one hole and one display strip in RAM. Zoom never changes the geometry used to measure a shot.
+
+To refresh the extract, first review the way groups in `tools/build_overviews.py` against the full [course XML](../data/README.md). Run `python3 tools/build_details.py --extract /path/to/full.osm` to replace the subset and regenerate both map headers. Review the diff and tests before committing. The smaller green-only snapshot and legacy Hole 8 fixture serve separate validation tasks. The map source is © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. The map is illustrative and may omit hazards.
+
+## Hole 8 regression walkthrough
+
+Use `SIMULATION_MODE = true` in `src/main.cpp`. HOLE MAP below means tapping the overview on Hole 8. No new hardware or libraries are needed.
 
 ## Quick hardware check
 
@@ -20,12 +45,12 @@ For this walkthrough, set `SIMULATION_MODE` to `true` in `src/main.cpp` and rebu
 
 ## Hybrid zoom
 
-AUTO starts enabled. The camera switches to 2× at 220 yards and 4× at 95 yards remaining. On the way out the limits are 110 and 240 yards. Sideways approaches may use a wider view to keep the green and player visible. When the GPS expires, AUTO shows the whole hole and hides the player. A manual camera stays in place.
+AUTO starts enabled. The camera switches to 2× at 220 yards and 4× at 95 yards remaining. On the way out the limits are 110 and 240 yards. Short holes and sideways approaches may use a wider view to keep the green and player visible. When the GPS expires, AUTO shows the whole hole and hides the player. A manual camera stays in place.
 
 - Tap and release on the map to pick a target. A drag of 10 pixels or more cancels the tap. The bottom credit line ignores taps.
 - Use + and − to change levels. Zooming in prioritizes a visible target. With no target the first + centers the green. At 2× and 4× drag the terrain to look around. At 1× the entire hole is visible and panning is disabled.
 - AUTO keeps the target, RESET clears it. Both resume following the player. Neither clears your tracked shot. BACK preserves manual zoom, selected target and pan.
-- Full-hole markers show distances to center. Closer views have a scale bar. The provisional green outline is not a surveyed boundary.
+- Where space allows, full-hole markers show distances to center. Other views have a scale bar. The provisional green outline is not a surveyed boundary.
 
 ### Simulation walkthrough
 
@@ -36,14 +61,14 @@ AUTO starts enabled. The camera switches to 2× at 220 yards and 4× at 95 yards
 
 ## How it works
 
-- src/HoleMap.cpp rotates the local east/north plane onto the tee-to-center line and converts coordinates in both directions. The 480 by 188 map starts 48 pixels below the top of the display. The midpoint is (258,98) in map pixels.
-- src/MapDisplay.cpp draws the scene in four strips to limit RAM usage. It stores a tap in fixed map coordinates, separate from the player's coordinates. The custom target survives screen changes until RESET or reboot. All distances use the existing Haversine implementation.
-- src/main.cpp routes input and GPS updates. Simulation moves about 12.16 yards toward center per press and stops at center. No GPS samples are written to disk.
+- src/HoleMap.cpp rotates the local east/north plane onto the tee-to-center line and converts coordinates in both directions. The 480 by 188 map starts 48 pixels below the top of the display. On Hole 8 the midpoint is (258,98) in map pixels.
+- src/MapDisplay.cpp draws the scene in four strips to limit RAM usage. It stores a tap in fixed map coordinates, separate from the player's coordinates. The custom target survives screen changes until a hole change, RESET or reboot. All distances use the existing Haversine implementation.
+- src/main.cpp routes input and GPS updates. Simulation moves about 12.16 yards toward center per press and stops at center. Logging is controlled from Home.
 - Run make test-map for just the new checks, or make test for all suites. The native tests do not exercise the touchscreen or display.
 
 ## Limits
 
-The tee and three green coordinates come from manually selected map points. The fairway and bunker are mapped OSM features. The green outline is provisional. See data/hole8/README.md. The flag is not a daily pin location. At 1x map scale is about 1.28 yards per pixel, so a 5-pixel touch offset can shift the target by about 6.4 yards even before GPS error. The map layer is fixed to Hole 8. A future accurately drawn outline needs georeferenced points along each boundary.
+The tee and three green coordinates come from manually selected map points. The fairway and bunker are mapped OSM features. The green outline is provisional. See data/hole8/README.md. The flag is not a daily pin location. At 1x map scale is about 1.28 yards per pixel, so a 5-pixel touch offset can shift the target by about 6.4 yards even before GPS error. A future accurately drawn outline needs georeferenced points along each boundary.
 
 ## Hazard distances
 

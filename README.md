@@ -11,11 +11,11 @@ A battery-powered golf rangefinder built around an ESP32-S3 and a 480 × 320 tou
 ## On the course
 
 - Read straight-line distances to the front, center and back of the green.
-- On Hole 8, tap a layup point to see both legs of the shot. Pan or zoom to inspect a bunker and estimate the distance to carry it.
+- Tap a layup point on any of the 18 detailed maps to see both legs of the shot. Pan or zoom to inspect a bunker and estimate the distance to carry it.
 - Mark the ball position and walk to the landing spot to measure a shot.
 - Record GPS fixes and battery readings to flash, then export CSV over USB for offline analysis.
 
-**Coverage** · The Jones Creek table includes 18 sets of estimated green targets. Select Jones Creek to open Hole 1. Use Prev, Next or Holes to change the overview and yardages together. Tap the map on Hole 8 for the detailed view. Hole 11 uses a provisional outline. See the [validation notes](data/README.md).
+**Coverage** · The Jones Creek table includes 18 sets of estimated green targets. Select Jones Creek to open Hole 1. Use Prev, Next or Holes to change the overview and yardages together. Tap any overview for the interactive map. Holes 8 and 11 use provisional outlines. See the [validation notes](data/README.md).
 
 ## Build and test
 
@@ -27,7 +27,7 @@ make check-course test
 
 This checks the generated map and runs the C++ and Python suites without a board. For the device build, open the project in VS Code with PlatformIO and select **Build**, or run `pio run`.
 
-The default firmware uses live GPS. To try the UI indoors, set `SIMULATION_MODE` to `true` in [main.cpp](src/main.cpp), then use **Upload and Monitor** at 115200 baud. Follow the [map walkthrough](docs/MAP.md). Restore `false` and upload again before field use.
+This branch starts in simulation mode. To try the UI indoors, set `SIMULATION_MODE` to `true` in [main.cpp](src/main.cpp), then use **Upload and Monitor** at 115200 baud. Follow the [map walkthrough](docs/MAP.md). Restore `false` and upload again before field use.
 
 ## Hardware
 
@@ -42,6 +42,6 @@ The default firmware uses live GPS. To try the UI indoors, set `SIMULATION_MODE`
 
 [main.cpp](src/main.cpp) coordinates input, GPS, logging and rendering. [Distance](src/Distance.cpp), [shot tracking](src/ShotTracker.cpp) and [green yardages](src/GolfCourse.cpp) run on both the ESP32 and the desktop test runner.
 
-- **Course geometry** · [Add green targets](data/README.md) or [import and review the offline map](data/hole8/README.md). The device draws polygons from the generated C++ header.
+- **Course geometry** · [Add green targets](data/README.md) or [rebuild the offline maps](docs/MAP.md). The device draws polygons from the generated C++ header.
 - **Position filtering** · [Simulate movement](docs/GPS_FILTER.md) and [replay field recordings](docs/FIELD_REPLAY.md) to compare stationary scatter and settling time. Low scatter alone cannot establish absolute accuracy.
 - **Field diagnostics** · [Record and export](docs/LOGGING.md), [analyze sessions](docs/ANALYSIS.md) and [check sampling intervals](docs/TIMING.md). Keep personal location logs under the ignored `gps_logs/` directory.

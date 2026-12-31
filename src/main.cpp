@@ -364,6 +364,7 @@ void handleRoundInput(TouchPoint point) {
     session.tap(point);
     if (before.screen == currentScreen && before.number == session.number) return;
     if (before.number != session.number || before.screen == Screen::COURSES) {
+        HoleMap::resetHole();
         currentHole = session.hole();
         // Only the simulated position follows the hole. Never move a live fix
         // or teleport the start of a simulated shot in progress.
