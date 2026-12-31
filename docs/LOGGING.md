@@ -4,8 +4,8 @@
 
 1. Finish any battery discharge test before plugging in USB. Set SIMULATION_MODE to true. Run make check-course test and use PlatformIO Upload and Monitor. No new Arduino libraries, flash layout changes or filesystem image uploads are needed.
 2. Tap START LOG on the home screen. The first mount may take a moment. STOP and a row count should appear in red.
-3. Leave the battery switch on and disconnect USB. Visit TRACK SHOT, use + MOVE a few times, and return. The logger continues while other screens are open. Keep recording for about 30 seconds.
-4. Tap STOP and wait for SAVED. The count is rows, not seconds. After three seconds START LOG returns. Power-cycle on battery to test persistence. Reconnect USB and close the PlatformIO serial monitor with Ctrl+C in its terminal.
+3. Leave the battery switch on and disconnect USB. Select Jones Creek, visit Track shot, use + MOVE a few times, and return. The logger continues while other screens are open. Keep recording for about 30 seconds.
+4. Return to Home using Back. Tap STOP and wait for SAVED. The count is rows, not seconds. After three seconds START LOG returns. Power-cycle on battery to test persistence. Reconnect USB and close the PlatformIO serial monitor with Ctrl+C in its terminal.
 5. From the repository root on the Mac run the following.
 
 ```sh
@@ -19,7 +19,7 @@ Open gps_logs/GL000001.csv for the first session. Check the sim source, elapsed 
 
 ## Field check
 
-Set SIMULATION_MODE to false in src/main.cpp, connect the PA1010D while powered off and upload the live firmware. Verify the home screen shows GPS FIX outdoors. Disconnect USB with battery on before recording. Log a stationary session for five minutes, stop and save, then make a separate walk-and-stop recording. Note the time when you stop walking for later comparison. A stationary track by itself measures scatter. Absolute accuracy requires a known reference point.
+Set SIMULATION_MODE to false in src/main.cpp, connect the PA1010D while powered off and upload the live firmware. Verify the home screen shows a satellite count outdoors. Disconnect USB with battery on before recording. Log a stationary session for five minutes, stop and save, then make a separate walk-and-stop recording. Note the time when you stop walking for later comparison. A stationary track by itself measures scatter. Absolute accuracy requires a known reference point.
 
 The logger uses each parsed GGA sentence, normally one per second. UTC is receiver milliseconds since midnight and can wrap. Use elapsed_ms for plots. UTC is not reliable without a fix. Battery readings refresh every five seconds and repeat between updates. To compare positions use only source=gps and status=accepted. Keep jump, poor_quality, duplicate and waiting rows to diagnose rejections. Rows without a usable raw fix have blank position and quality fields. If no GGA arrives for 2.5 seconds, no_data marks the gap. Filtered coordinates are blank when the filter did not accept a new fix.
 

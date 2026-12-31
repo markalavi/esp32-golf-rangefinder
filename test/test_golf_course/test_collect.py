@@ -36,6 +36,8 @@ class TestCollection(unittest.TestCase):
             report(results, source, out)
             self.assertEqual(before, source.read_bytes())
             draft = list(csv.reader((out / "draft.csv").read_text().splitlines()))
+            self.assertEqual(draft[7][1], "4")
+            self.assertIn("Hole 07 · Par 4", (out / "review.html").read_text())
             self.assertEqual(draft[8], rows[8])
             self.assertEqual(draft[11], rows[11])
             self.assertEqual(sum(bool(row[1]) for row in draft[1:]), 17)

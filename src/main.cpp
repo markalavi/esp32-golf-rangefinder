@@ -13,13 +13,13 @@
 #include "Display.h"
 #include "MapDisplay.h"
 #include "GolfCourse.h"
-#include "courses/JonesCreek.h"
+#include "RoundDisplay.h"
 
 // ========================================
 // Operating Mode
 // ========================================
 
-constexpr bool SIMULATION_MODE = false;
+constexpr bool SIMULATION_MODE = true;
 
 // ========================================
 // Hardware Configuration
@@ -40,9 +40,8 @@ constexpr unsigned long STATUS_INTERVAL = 1000;
 // Golf Course Configuration
 // ========================================
 
-constexpr GolfHole currentHole = JonesCreek::HOLE_8;
-
-constexpr Coordinate SIM_START = currentHole.whiteTee;
+Round::Session session;
+GolfHole currentHole = session.hole();
 
 constexpr double SIM_STEP_YARDS = 12.16;
 
@@ -87,7 +86,7 @@ GreenDistances greenDistances = {
     0.0, 0.0, 0.0
 };
 
-Screen currentScreen = Screen::RANGEFINDER;
+Screen& currentScreen = session.screen;
 
 // ========================================
 // GPS State
@@ -116,10 +115,6 @@ bool previousGPSValid = false;
 bool distanceHidden = false;
 
 long previousDistanceTenths = -1;
-
-long previousFront = -1;
-long previousCenter = -1;
-long previousBack = -1;
 
 ShotState previousState = ShotState::IDLE;
 
@@ -164,7 +159,7 @@ void initializeGPS() {
 
     if (SIMULATION_MODE) {
 
-        currentPosition = SIM_START;
+        currentPosition = currentHole.whiteTee;
 
         updateCalculations();
 
@@ -317,13 +312,11 @@ void changeScreen(Screen newScreen) {
             HoleMap::open(SIMULATION_MODE);
             break;
 
+        case Screen::HOME:
+        case Screen::COURSES:
+        case Screen::HOLES:
         case Screen::RANGEFINDER:
-
-            drawRangefinderScreen(
-                JonesCreek::COURSE_NAME,
-                currentHole
-            );
-
+            Round::draw(session);
             break;
 
         case Screen::SHOT_TRACKER:
@@ -358,22 +351,27 @@ bool buttonPressed(
 // Handle Home Screen Input
 // ========================================
 
-void handleRangefinderInput(TouchPoint point) {
-
-    if (buttonPressed(point, LOG_BUTTON)) {
+void handleRoundInput(TouchPoint point) {
+    if (currentScreen == Screen::HOME && buttonPressed(point,LOG_BUTTON)) {
         if (logger.active()) logger.stop();
         else {
             logger.start(millis());
             if (logger.active()) LoopTiming::peaks = {};
         }
-    } else if (buttonPressed(point, MAP_BUTTON)) {
-        changeScreen(Screen::HOLE_MAP);
-    } else if (buttonPressed(point, TRACK_SHOT_BUTTON)) {
-
-        changeScreen(Screen::SHOT_TRACKER);
-
-        debugLine("Opening shot tracker.\n");
+        return;
     }
+    const auto before = session;
+    session.tap(point);
+    if (before.screen == currentScreen && before.number == session.number) return;
+    if (before.number != session.number || before.screen == Screen::COURSES) {
+        currentHole = session.hole();
+        // Only the simulated position follows the hole. Never move a live fix
+        // or teleport the start of a simulated shot in progress.
+        if (SIMULATION_MODE && tracker.state != ShotState::TRACKING)
+            currentPosition = currentHole.whiteTee;
+        updateCalculations();
+    }
+    changeScreen(currentScreen);
 }
 
 // ========================================
@@ -443,7 +441,7 @@ void handleShotTrackerInput(TouchPoint point) {
     else if (SIMULATION_MODE &&
              buttonPressed(point, RESET_BUTTON)) {
 
-        currentPosition = SIM_START;
+        currentPosition = currentHole.whiteTee;
 
         updateCalculations();
 
@@ -459,9 +457,11 @@ void handleButtonPress(TouchPoint point) {
 
     switch (currentScreen) {
 
+        case Screen::HOME:
+        case Screen::COURSES:
+        case Screen::HOLES:
         case Screen::RANGEFINDER:
-
-            handleRangefinderInput(point);
+            handleRoundInput(point);
             break;
 
         case Screen::HOLE_MAP:
@@ -541,12 +541,22 @@ void processTouch() {
 // Refresh Rangefinder Screen
 // ========================================
 
-void refreshRangefinder() {
-    static Navigation::State navShown = Navigation::State::Unknown;
-    if (!SIMULATION_MODE && (firstRender || navShown!=navigation.state())) {
-        navShown = navigation.state();
-        updateNavigationBadge(navShown);
+void refreshRound() {
+    const bool valid=hasValidGPS();
+    if (firstRender || batteryDirty || previousGPSValid!=valid ||
+        millis()-previousStatusTime>=STATUS_INTERVAL) {
+        Round::status(firstRender,SIMULATION_MODE,valid,GPS.satellites,battery.reading);
+        if(currentScreen==Screen::HOME)
+            Round::diagnostics(firstRender,SIMULATION_MODE,valid,GPS.HDOP,navigation.state(),battery.reading);
+        previousGPSValid=valid;
+        previousStatusTime=millis();
+        batteryDirty=false;
     }
+    if (currentScreen==Screen::RANGEFINDER) {
+        Round::yardages(greenDistances,valid,firstRender);
+        Round::overview(session.number,currentPosition,valid,firstRender);
+    }
+    if (currentScreen!=Screen::HOME) return;
     static FieldLog::State shown = FieldLog::State::Idle;
     static unsigned count = 0;
     static uint32_t savedAt = 0;
@@ -560,64 +570,6 @@ void refreshRangefinder() {
         drawLogButton(shown,count);
     }
 
-    if (firstRender || batteryDirty) {
-        updateHomeBattery(battery.reading);
-        batteryDirty = false;
-    }
-
-    bool gpsValid = hasValidGPS();
-
-    unsigned long currentTime = millis();
-
-    if (gpsValid) {
-
-        long front = std::lround(greenDistances.front);
-        long center = std::lround(greenDistances.center);
-        long back = std::lround(greenDistances.back);
-
-        if (firstRender ||
-            distanceHidden ||
-            front != previousFront ||
-            center != previousCenter ||
-            back != previousBack) {
-
-            updateGreenDistances(greenDistances);
-
-            previousFront = front;
-            previousCenter = center;
-            previousBack = back;
-
-            distanceHidden = false;
-        }
-    }
-    else {
-
-        if (firstRender || !distanceHidden) {
-
-            displayNoGreenDistances();
-
-            distanceHidden = true;
-        }
-    }
-
-    // Update GPS information
-    if (firstRender ||
-        gpsValid != previousGPSValid ||
-        (!SIMULATION_MODE &&
-         currentTime - previousStatusTime >=
-         STATUS_INTERVAL)) {
-
-        previousStatusTime = currentTime;
-
-        updateHomeGPS(
-            SIMULATION_MODE,
-            gpsValid,
-            GPS.satellites,
-            GPS.HDOP
-        );
-
-        previousGPSValid = gpsValid;
-    }
 }
 
 // ========================================
@@ -698,9 +650,11 @@ void refreshDisplay() {
 
     switch (currentScreen) {
 
+        case Screen::HOME:
+        case Screen::COURSES:
+        case Screen::HOLES:
         case Screen::RANGEFINDER:
-
-            refreshRangefinder();
+            refreshRound();
             break;
 
         case Screen::HOLE_MAP:
@@ -834,8 +788,8 @@ void setup() {
 
     pollBattery();
 
-    // Open rangefinder home screen
-    changeScreen(Screen::RANGEFINDER);
+    // Start at Home even while waiting for a GPS fix.
+    changeScreen(Screen::HOME);
 
     refreshDisplay();
 

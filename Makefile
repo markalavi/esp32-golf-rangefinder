@@ -86,7 +86,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing test-replay test-navigation
+test: test-round test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing test-replay test-navigation
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -97,7 +97,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps test-bat
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay field_replay gps_sweep navigation_tests
+	rm -f round_tests $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay field_replay gps_sweep navigation_tests
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -188,3 +188,10 @@ check-jitter: gps_tests
 .PHONY: review-course
 review-course:
 	python3 tools/collect_greens.py
+
+.PHONY: test-round
+test-round: round_tests
+	./round_tests
+
+round_tests: test/test_round/test_round.cpp src/Round.cpp src/GolfCourse.cpp src/Distance.cpp include/Round.h include/TouchInput.h include/courses/Overviews.h $(COURSE_HEADERS) Makefile
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(filter %.cpp,$^) -o $@

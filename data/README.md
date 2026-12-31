@@ -57,5 +57,6 @@ next to a bunker. Its approach depth is about 30 yards. Treat the row as provisi
 The importer still refuses to turn arbitrary tee outlines into greens.
 
 The [club describes a 2025 renovation](https://jonescreekgolfcourse.com/golf-course/).
-Check the current boundaries in the field, especially 8 and 11. The table retains
-OSM pars including 5 for Hole 7 pending confirmation from the current club card.
+Check the current boundaries in the field, especially 8 and 11. Hole 7 plays as
+a par 4 per local confirmation. The importer overrides the par 5 in the original
+OSM snapshot. Both nines total 36 for a course par of 72.

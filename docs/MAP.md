@@ -1,10 +1,18 @@
-# Jones Creek · Hole 8
+# Jones Creek · Round navigation
 
-For this walkthrough, set `SIMULATION_MODE` to `true` in `src/main.cpp` and rebuild. The default is live GPS. Start with the HOME screen, then tap HOLE MAP. The view is rotated so the white tee is on the left and the center of the green is on the right. North is not up. No new hardware or libraries are needed.
+Home opens the course list through **Select course**. Selecting Jones Creek starts at Hole 1. **Prev** and **Next** stop at the ends of the course. **Holes** opens a grid with the current hole highlighted. Back cancels a grid selection or returns from the overview to the course list. Returning from the shot tracker keeps the selected hole.
+
+All 18 overviews use compiled OpenStreetMap polygons rotated with play toward the upper right. The dashed path follows the mapped route. The flag marks the stored center. Yardages use the GPS position and three fixed targets, independent of the route. The overview is illustrative and may omit hazards. A missing fix hides distances and the blue player marker. The top bar reports simulation, no fix or the satellite count. Recording controls and detailed GPS status are on Home.
+
+To rebuild the compiled overviews after changing target centers, download the full XML export linked in [the data guide](../data/README.md) and run `python3 tools/build_overviews.py /path/to/export.osm`. The small green-only extract lacks bunkers and fairways. Inspect the way groups when updating the export. The checked-in overview header builds offline. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0.
+
+## Hole 8 detail
+
+For this walkthrough, set `SIMULATION_MODE` to `true` in `src/main.cpp` and rebuild. The default is live GPS. HOLE MAP below means tapping the overview map on Hole 8. The view is rotated so the white tee is on the left and the center of the green is on the right. North is not up. No new hardware or libraries are needed.
 
 ## Quick hardware check
 
-1. Upload with PlatformIO. At startup, expect 473 / 487 / 502 on the home screen.
+1. Upload with PlatformIO. Select course → Jones Creek. Expect 400 / 417 / 434 on Hole 1. Tap Holes → 8 for 473 / 487 / 502. In simulation, changing holes moves the simulated position to that hole’s anchor unless a shot is being tracked.
 2. Open HOLE MAP. The blue dot marks the simulated player and the flag symbol marks the fixed center of the green. The two white dots near it represent front and back. The default reading is 487 yards.
 3. Tap halfway down the line, just above the 200 and 300 labels and between them. The display shows the two straight-line legs of a possible layup. Exactly halfway is (258,146) on the display and gives 243 yards for each leg. Finger placement will vary.
 4. Return with BACK. Open TRACK SHOT, mark, and tap + MOVE ten times. Expect 121.6 yards. Return to HOLE MAP. The yellow target remains anchored, the player moves and the second leg stays the same. An exact midpoint gives 122 yards remaining to the target. RESET removes the custom target and restores AUTO. CLEAR in the shot tracker clears the shot only.
@@ -45,7 +53,7 @@ FRONT is the distance to the first entry rounded down. CARRY is the distance to 
 
 ### Simulation check
 
-1. From a fresh boot open HOLE MAP. Look for CENTER 487, FRONT 467 and CARRY 468 with an EDGE warning.
+1. From a fresh boot select Jones Creek, choose Hole 8 and tap its map. Look for CENTER 487, FRONT 467 and CARRY 468 with an EDGE warning.
 2. Tap BUNKER for a repeatable aim inside the bunker. Expect FRONT 462 and CARRY 473. Tap CENTER to restore the center line.
 3. Tap the fairway halfway to the green. The hazard numbers should disappear.
 4. From the initial tee position use + MOVE 33 times in TRACK SHOT. Reopen the map and select BUNKER. Expect TARGET 66, FRONT 61 and CARRY 72. Zoom and pan to verify the numbers remain stable.

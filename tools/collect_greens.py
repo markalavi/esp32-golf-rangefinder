@@ -18,6 +18,8 @@ OUT = ROOT / "reports/course"
 # Explicit exceptions only. Never infer greens from arbitrary tee polygons.
 EXCEPTIONS = {8: 1135820090, 11: 1135823833}
 HOLES = range(1, 19)
+# Local course corrections, independent of the archived OSM tags.
+PAR_OVERRIDES = {7: "4"}
 
 
 def reduce_xml(source, destination):
@@ -97,6 +99,7 @@ def collect(path):
     result, used = {}, set()
     for number in HOLES:
         route_id, par, route = routes[number]
+        par = PAR_OVERRIDES.get(number, par)
         matches = [wid for wid, (kind, ring) in rings.items()
                    if (kind == "green" or (kind == "tee" and EXCEPTIONS.get(number) == wid))
                    and contains(ring, route[-1])]
@@ -130,6 +133,8 @@ def report(results, data, out):
         rows = list(csv.reader(f))
     cards = []
     for n, (route, par, wid, tag, coords, poly, offsets) in results.items():
+        if n in existing:
+            par = existing[n][0]
         status = "Existing row retained" if n in existing else "Draft"
         if tag != "green":
             status += " · Check tee tag"

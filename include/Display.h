@@ -8,19 +8,13 @@
 #include "ShotTracker.h"
 #include "Battery.h"
 #include "Navigation.h"
-void updateNavigationBadge(Navigation::State status);
-void updateHomeBattery(const Battery::Reading& reading);
 #include "GolfCourse.h"
 
 // ========================================
 // Screen States
 // ========================================
 
-enum class Screen {
-    RANGEFINDER,
-    SHOT_TRACKER,
-    HOLE_MAP
-};
+#include "Round.h"
 
 // ========================================
 // Button Structure
@@ -55,8 +49,6 @@ extern const Button RESET_BUTTON;
 #include "FieldLog.h"
 extern const Button LOG_BUTTON;
 void drawLogButton(FieldLog::State state, unsigned rows);
-extern const Button MAP_BUTTON;
-extern const Button TRACK_SHOT_BUTTON;
 extern const Button BACK_BUTTON;
 
 // ========================================
@@ -66,28 +58,6 @@ extern const Button BACK_BUTTON;
 void initializeDisplay();
 
 void drawButton(const Button& button);
-
-// ========================================
-// Rangefinder Screen
-// ========================================
-
-void drawRangefinderScreen(
-    const char* courseName,
-    const GolfHole& hole
-);
-
-void updateGreenDistances(
-    const GreenDistances& distances
-);
-
-void displayNoGreenDistances();
-
-void updateHomeGPS(
-    bool simulationMode,
-    bool validFix,
-    int satellites,
-    float hdop
-);
 
 // ========================================
 // Shot Tracker Screen

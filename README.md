@@ -11,11 +11,11 @@ A battery-powered golf rangefinder built around an ESP32-S3 and a 480 × 320 tou
 ## On the course
 
 - Read straight-line distances to the front, center and back of the green.
-- Tap a layup point to see both legs of the shot. Pan or zoom to inspect a bunker and estimate the distance to carry it.
+- On Hole 8, tap a layup point to see both legs of the shot. Pan or zoom to inspect a bunker and estimate the distance to carry it.
 - Mark the ball position and walk to the landing spot to measure a shot.
 - Record GPS fixes and battery readings to flash, then export CSV over USB for offline analysis.
 
-**Coverage** · The Jones Creek table includes 18 sets of estimated green targets. The device still displays Hole 8 only. Hole 11 uses a provisional outline. See the [validation notes](data/README.md).
+**Coverage** · The Jones Creek table includes 18 sets of estimated green targets. Select Jones Creek to open Hole 1. Use Prev, Next or Holes to change the overview and yardages together. Tap the map on Hole 8 for the detailed view. Hole 11 uses a provisional outline. See the [validation notes](data/README.md).
 
 ## Build and test
 
