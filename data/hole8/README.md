@@ -8,7 +8,7 @@ The Python importer uses only the standard library. Run these commands at the pr
     make check-course
     make test
 
-The two review messages are intentional. The generated header goes into firmware. The source XML, JSON manifest and SVG stay on your computer. The preview shows the geographic layer, not the pixel-exact device interface. See MAP.md for device checks.
+The two review messages are intentional. The generated header goes into firmware. The source XML, JSON manifest and SVG stay on your computer. The preview shows the geographic layer, not the pixel-exact device interface. See [the map guide](../../docs/MAP.md) for device checks.
 
 ## What the data says
 

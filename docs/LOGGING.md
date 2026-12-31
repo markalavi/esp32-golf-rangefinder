@@ -2,7 +2,7 @@
 
 ## Indoor check
 
-1. Finish any battery discharge test before plugging in USB. Keep SIMULATION_MODE true. Run make check-course test and use PlatformIO Upload and Monitor. No new Arduino libraries, flash layout changes or filesystem image uploads are needed.
+1. Finish any battery discharge test before plugging in USB. Set SIMULATION_MODE to true. Run make check-course test and use PlatformIO Upload and Monitor. No new Arduino libraries, flash layout changes or filesystem image uploads are needed.
 2. Tap START LOG on the home screen. The first mount may take a moment. STOP and a row count should appear in red.
 3. Leave the battery switch on and disconnect USB. Visit TRACK SHOT, use + MOVE a few times, and return. The logger continues while other screens are open. Keep recording for about 30 seconds.
 4. Tap STOP and wait for SAVED. The count is rows, not seconds. After three seconds START LOG returns. Power-cycle on battery to test persistence. Reconnect USB and close the PlatformIO serial monitor with Ctrl+C in its terminal.

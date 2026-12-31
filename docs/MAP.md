@@ -1,6 +1,6 @@
 # Jones Creek · Hole 8
 
-This project opens in simulation. Start with the HOME screen, then tap HOLE MAP. The view is rotated so the white tee is on the left and the center of the green is on the right. North is not up. No new hardware or libraries are needed.
+For this walkthrough, set `SIMULATION_MODE` to `true` in `src/main.cpp` and rebuild. The default is live GPS. Start with the HOME screen, then tap HOLE MAP. The view is rotated so the white tee is on the left and the center of the green is on the right. North is not up. No new hardware or libraries are needed.
 
 ## Quick hardware check
 
