@@ -151,7 +151,7 @@ void command(const char* cmd, bool active) {
 }
 }
 
-void serviceUsb(const Recorder& logger) {
+void serviceUsb(const Recorder& logger, bool (*extra)(const char*)) {
     static char line[48];
     static size_t length=0;
     while (Serial.available()) {
@@ -160,7 +160,8 @@ void serviceUsb(const Recorder& logger) {
         if (c=='\r') continue;
         if (c=='\n') {
             line[length]=0;
-            if (line[0]=='!') command(line,logger.active());
+            if (line[0]=='!' && (logger.active() || !extra || !extra(line)))
+                command(line,logger.active());
             length=0;
             return;
         }

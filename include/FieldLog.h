@@ -36,5 +36,5 @@ private:
     char buffer[2048];
     bool commit();
 };
-void serviceUsb(const Recorder& logger);
+void serviceUsb(const Recorder& logger, bool (*extra)(const char*) = nullptr);
 }

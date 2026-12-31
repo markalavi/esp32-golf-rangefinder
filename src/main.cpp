@@ -184,12 +184,93 @@ void initializeGPS() {
 // Read GPS Data
 // ========================================
 
+// Auto-query on USB connection. Only explicit commands can change the threshold.
+// PMTK447 reads the navigation speed threshold. It does not change it.
+namespace NavProbe {
+bool connected = false, sent = false, waiting = false;
+uint32_t since = 0;
+bool verifying = false;
+
+bool transmit(const char* packet) {
+    const size_t length = strlen(packet);
+    Wire.beginTransmission(GPS_ADDRESS);
+    const size_t bytes = Wire.write(reinterpret_cast<const uint8_t*>(packet),length);
+    const auto result = Wire.endTransmission();
+    return result == 0 && bytes == length;
+}
+
+bool handle(const char* command) {
+    const bool disable = !strcmp(command,"!NAV0");
+    const bool restore = !strcmp(command,"!NAV1");
+    if (!disable && !restore && strcmp(command,"!NAV?")) return false;
+    if (SIMULATION_MODE || logger.active() || verifying) {
+        Serial.println("NAV: unavailable or busy");
+        return true;
+    }
+    connected = true;
+    sent = false;
+    waiting = false;
+    since = millis();
+    if (disable || restore) {
+        const char* packet = disable ? "$PMTK386,0.0*3D\r\n" : "$PMTK386,1.0*3C\r\n";
+        verifying = true;
+        Serial.println(transmit(packet) ? "NAV: sent PMTK386, checking value" :
+                                          "NAV: I2C write failed, checking value");
+    } else {
+        since -= 2000;
+    }
+    return true;
+}
+
+void poll() {
+    if (logger.active()) { waiting = verifying = false; return; }
+    if (!Serial) { connected = sent = waiting = verifying = false; return; }
+    const uint32_t now = millis();
+    if (!connected) { connected = true; since = now; }
+    if (!sent && now-since >= 2000) {
+        sent = true;
+        verifying = false;
+        if (!transmit("$PMTK447*35\r\n")) {
+            debugLine("NAV: I2C query failed\n");
+            return;
+        }
+        since = now;
+        waiting = true;
+        debugLine("NAV: sent PMTK447 query\n");
+    }
+    if (waiting && now-since >= 5000) {
+        waiting = false;
+        debugLine("NAV: no verified reply; threshold unknown\n");
+    }
+}
+
+void inspect(const char* line) {
+    if ((!waiting && !verifying) || logger.active()) return;
+    const bool answer = waiting && strncmp(line,"$PMTK527,",9)==0;
+    const bool ack = strncmp(line,"$PMTK001,447,",13)==0 ||
+                     strncmp(line,"$PMTK001,386,",13)==0;
+    if (!answer && !ack) return;
+    const char* star = strchr(line,'*');
+    if (!star || star-line>42 || strlen(star)<3) return;
+    unsigned sum = 0;
+    for (const char* p=line+1;p<star;++p) sum ^= static_cast<unsigned char>(*p);
+    char expected[4];
+    snprintf(expected,sizeof expected,"%02X",sum);
+    if (strncmp(star+1,expected,2)!=0) return;
+    char text[60];
+    snprintf(text,sizeof text,"NAV: %.*s\n",int(star-line+3),line);
+    Serial.print(text);
+    if (answer) waiting = false;
+}
+}
+
 void readGPS() {
 
     if (SIMULATION_MODE) {
         return;
     }
 
+    NavProbe::poll();
     GPS.read();
 
     if (!GPS.newNMEAreceived()) {
@@ -197,6 +278,7 @@ void readGPS() {
     }
 
     char* sentence = GPS.lastNMEA();
+    NavProbe::inspect(sentence);
 
     bool isGGA =
         strncmp(sentence, "$GNGGA,", 7) == 0 ||
@@ -801,7 +883,7 @@ void loop() {
     const uint32_t afterBattery = millis();
     serviceLog();
     const uint32_t afterLog = millis();
-    FieldLog::serviceUsb(logger);
+    FieldLog::serviceUsb(logger, NavProbe::handle);
     const uint32_t afterUsb = millis();
     refreshDisplay();
     const uint32_t afterDisplay = millis();
