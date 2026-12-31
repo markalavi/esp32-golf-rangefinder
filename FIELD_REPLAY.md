@@ -22,11 +22,11 @@ The report includes the recorded route in relative metres, two stop curves, a tr
 - The sweep tries 10 slow time constants, 6 fast time constants and 7 switch distances. The defaults are included once. Change GRID in tools/optimize_gps.py for further experiments. Eligible settings must settle at all training stops. BAND treats scatter within 0.02 m of the lowest eligible value as tied to avoid ranking by millimetres on a short recording. This tolerance is a design choice. Within the band, rank by worst training settling time, then first-five-second RMS, then scatter. The last stop is scored separately. Results from one walk are exploratory, especially when only one stop is available for tuning.
 - Route plots connect available positions. Check timing separately if GPS delivery has gaps. These logs cannot quantify absolute accuracy without an independent reference.
 
-## Validate before changing the firmware
+## Compare against the previous firmware preset
 
-Use another walk with the same receiver configuration and a known start and finish. Verify the static navigation threshold with !NAV? before recording. Use the same stopwatch plan, allow a few extra seconds at the end and substitute the real filename and times below. The example assumes the next session is 6.
+The production default is now 5.5 / 0.20 / 0.50. In the following command the candidate is the older 5.0 / 0.65 / 2.5 preset. Use another walk with the same receiver configuration and a known start and finish. Verify the static navigation threshold with !NAV? before recording. Use the same stopwatch plan, allow a few extra seconds at the end and substitute the real filename and times below. The example assumes the next session is 6.
 
-    python3 tools/optimize_gps.py gps_logs/GL000006.csv --initial 30 --stop 60 90 --stop 120 end --candidate 5.5 0.2 0.5
+    python3 tools/optimize_gps.py gps_logs/GL000006.csv --initial 30 --stop 60 90 --stop 120 end --candidate 5.0 0.65 2.5
     open gps_logs/reports/GL000006_validation.html
 
 The preset is fixed even if it loses. Compare arrival delay and stationary scatter at both stops. Repeat in open sky and near obstructions before deciding whether to adopt it. There is no reason to reflash for these comparisons. To check absolute accuracy, log separate stationary recordings with known coordinates and use tools/analyze_logs.py --stationary --reference LAT LON.

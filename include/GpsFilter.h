@@ -12,9 +12,9 @@ struct GpsSample {
 
 // Positive time constants in seconds and crossover distance in meters.
 struct GpsTuning {
-    double slowSeconds = 5.0;
-    double fastSeconds = 0.65;
-    double switchMeters = 2.5;
+    double slowSeconds = 5.5;
+    double fastSeconds = 0.20;
+    double switchMeters = 0.50;
 };
 
 class GpsFilter {

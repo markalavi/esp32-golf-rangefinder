@@ -7,6 +7,8 @@
 
 #include "ShotTracker.h"
 #include "Battery.h"
+#include "Navigation.h"
+void updateNavigationBadge(Navigation::State status);
 void updateHomeBattery(const Battery::Reading& reading);
 #include "GolfCourse.h"
 

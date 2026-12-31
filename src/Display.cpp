@@ -646,3 +646,21 @@ void drawLogButton(FieldLog::State state, unsigned rows) {
     }
     drawButton(button);
 }
+
+// The GPS fix indicator starts at x=305. This label is independent of fix status.
+void updateNavigationBadge(Navigation::State status) {
+    using S = Navigation::State;
+    const char* label = "STATIC ?";
+    uint16_t color = COLOR_YELLOW;
+    if (status==S::Disabled) {
+        label = "STATIC OFF";
+        color = COLOR_GREEN;
+    } else if (status==S::Enabled) {
+        label = "STATIC ON";
+    } else if (status==S::Checking) {
+        label = "CHECKING";
+        color = COLOR_LIGHTGRAY;
+    }
+    tft.fillRect(165, 4, 138, 32, COLOR_BACKGROUND);
+    drawCenteredText(label,234,20,2,color);
+}

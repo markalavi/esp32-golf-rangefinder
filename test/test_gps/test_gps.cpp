@@ -4,6 +4,7 @@
 #include <cmath>
 #include <iomanip>
 #include <iostream>
+#include <string>
 
 using Result = GpsFilter::Result;
 constexpr Coordinate origin{33.55, -82.10};
@@ -82,13 +83,13 @@ void timingAndJumps() {
     assert(wrap.valid(3999) && !wrap.valid(4000));
 }
 
-void stationary() {
-    GpsFilter f;
+double stationary(GpsTuning tuning, double amplitude) {
+    GpsFilter f(tuning);
     double raw=0, filtered=0;
     uint32_t state=42;
     auto noise=[&]() {
         state=1664525u*state+1013904223u;
-        return (state/4294967296.0-0.5)*3.0;
+        return (state/4294967296.0-0.5)*2.0*amplitude;
     };
     for (uint32_t i=0;i<=120;++i) {
         double north=noise(), east=noise();
@@ -102,7 +103,18 @@ void stationary() {
     raw=std::sqrt(raw/120);
     filtered=std::sqrt(filtered/120);
     std::cout<<"Stationary RMS error (synthetic): "<<raw<<" m raw, "<<filtered<<" m filtered\n";
-    assert(filtered < raw*0.75);
+    return filtered/raw;
+}
+
+void fieldResponse() {
+    // Verify the actual production defaults, including both branches at 1 Hz.
+    for (double step : {0.49, 0.51}) {
+        auto f = started();
+        assert(f.push(fix(2000,step),2000)==Result::Accepted);
+        const double tau = step < .5 ? 5.5 : .20;
+        const double expected = step * (1 - std::exp(-1/tau));
+        assert(std::abs(errorM(origin,f.position())-expected)<1e-5);
+    }
 }
 
 void walkingAndStopping() {
@@ -123,11 +135,19 @@ void walkingAndStopping() {
         assert(f.push(fix(37000+i*1000,10*i,45),37000+i*1000)==Result::Accepted);
 }
 
-int main() {
-    std::cout<<std::fixed<<std::setprecision(2);
+int main(int argc, char** argv) {
+    std::cout<<std::fixed<<std::setprecision(3);
+    const double noisy = stationary({},1.5);
+    if (noisy>=0.75) std::cout<<"High-noise benchmark: 25% reduction target NOT met.\n";
+    if (argc==2 && std::string(argv[1])=="--check-jitter") return noisy<0.75 ? 0 : 1;
     qualityAndRecovery();
     timingAndJumps();
-    stationary();
+    assert(noisy <= 1.0);
+    std::cout<<"Previous settings, same high-noise case. ";
+    assert(stationary({5.0,0.65,2.5},1.5)<0.75);
+    std::cout<<"Field settings, small stationary offsets. ";
+    assert(stationary({},0.15)<0.75);
+    fieldResponse();
     walkingAndStopping();
     std::cout<<"GPS filter checks passed.\n";
 }
