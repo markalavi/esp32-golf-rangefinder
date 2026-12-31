@@ -39,3 +39,23 @@ OSM XML export outside the repository and run
 `python3 tools/collect_greens.py --osm /path/to/export.osm`. Inspect the report
 and compare `reports/course/snapshot.osm` with the tracked snapshot before replacing
 it. If tags change, review the exception list and snapshot tests together.
+
+## Jones Creek validation
+
+The table includes all 18 holes. Keep every row populated for the full course check.
+Run `make check-course` to check the generated files and compare the targets with
+the offline snapshot. Each center must lie inside its assigned polygon, the points
+must be ordered along the final approach, and depth must be between 5 and 80 m.
+These bounds catch input mistakes. Agreement with the same source used to generate
+a row cannot measure absolute accuracy.
+
+Hole 8 retains the manual positions. On Hole 11, [route 1135823835](https://www.openstreetmap.org/way/1135823835)
+ends inside [way 1135823833](https://www.openstreetmap.org/way/1135823833).
+The polygon is tagged tee but appears as an inner ring of
+[fairway relation 19803022](https://www.openstreetmap.org/relation/19803022)
+next to a bunker. Its approach depth is about 30 yards. Treat the row as provisional.
+The importer still refuses to turn arbitrary tee outlines into greens.
+
+The [club describes a 2025 renovation](https://jonescreekgolfcourse.com/golf-course/).
+Check the current boundaries in the field, especially 8 and 11. The table retains
+OSM pars including 5 for Hole 7 pending confirmation from the current club card.

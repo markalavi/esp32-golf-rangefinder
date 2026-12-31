@@ -15,7 +15,7 @@ A battery-powered golf rangefinder built around an ESP32-S3 and a 480 × 320 tou
 - Mark the ball position and walk to the landing spot to measure a shot.
 - Record GPS fixes and battery readings to flash, then export CSV over USB for offline analysis.
 
-**Coverage** · Jones Creek, Hole 8, par 5. The three green targets were picked manually. The drawn green boundary is provisional. Yardages are estimates and the flag icon marks the green center.
+**Coverage** · The Jones Creek table includes 18 sets of estimated green targets. The device still displays Hole 8 only. Hole 11 uses a provisional outline. See the [validation notes](data/README.md).
 
 ## Build and test
 

@@ -112,6 +112,7 @@ course-data:
 	python3 tools/import_hole.py
 
 check-course:
+	python3 tools/validate_course.py
 	python3 tools/build_greens.py --check
 	python3 tools/import_hole.py --check
 
