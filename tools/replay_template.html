@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GPS replay · Field lab</title>
+<style>
+*{box-sizing:border-box}body{background:#eff2ed;color:#153b35;font:15px/1.48 system-ui,sans-serif;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:1100px;margin:auto;padding:28px 20px}header{background:#103e35;color:white;padding:28px 32px;border-radius:18px}
+h1{font:normal clamp(31px,5vw,48px) Georgia;margin:18px 0 8px}header small{color:#c5ef95}header p{color:#d0e7dd}
+small{font-weight:700;text-transform:uppercase;letter-spacing:1.4px;font-size:11px;color:#58736a}h2{margin:0;font-size:19px}
+p{color:#536b65;margin:5px 0 10px}section,article{background:white;border:1px solid #dbe4dc;border-radius:14px;padding:20px;min-width:0}
+section,.grid{margin-top:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}.legend{display:flex;gap:17px;flex-wrap:wrap;font-size:13px}
+.legend span:before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dot);margin-right:6px}
+select,input{accent-color:#08796b}select{padding:8px;background:#f2f6f3;color:#153b35;font:inherit;border-radius:7px;border:1px solid #aec8bd}
+.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:14px}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid #e5ede8}
+td:first-child,th:first-child{text-align:left}th{color:#4f6962;font-size:12px}tr.pick{background:#e3f3e9;font-weight:600}svg{width:100%;display:block;font:12px system-ui;color:#49675e}
+svg text{fill:currentColor}#read{font-size:14px;padding:8px 12px;background:#edf4ee;border-radius:6px}input{width:100%}
+footer{margin:18px 5px;font-size:13px;color:#536b65}#more{max-height:335px}summary{cursor:pointer;font-weight:650}
+@media(max-width:750px){main{padding:10px}.grid{grid-template-columns:1fr}header,section,article{padding:14px}}
+@media print{article,section{break-inside:avoid}details,input{display:none}*{print-color-adjust:exact}}
+</style></head>
+<body><main>
+<header><div class="row"><small>Golf rangefinder &nbsp; / &nbsp; Field lab</small><small id="run"></small></div>
+<h1>How soon can I trust the yardage?</h1><p id="headline"></p></header>
+<section><h2 id="mode">Settings selected before the final stop</h2>
+<p>Lower scatter means steadier readings. Settling measures agreement with a local GPS estimate. A surveyed position would be needed to measure accuracy.</p>
+<div class="scroll" id="table"></div><p id="check"></p></section>
+<section><div class="row"><h2>After you stop walking</h2><select id="stop" aria-label="Choose stop"></select></div>
+<p>Distance in metres to the mean raw position during the last five seconds. The dashed line marks one yard.</p>
+<div class="row"><div class="legend"><span style="--dot:#697592">Raw</span><span style="--dot:#be591b">Default</span><span style="--dot:#007762">Candidate</span></div><small>Seconds since stop</small></div>
+<svg id="curve" viewBox="0 0 800 247" role="img" aria-label="Stop distances"></svg>
+<input id="scrub" type="range" min="0" value="0" aria-label="Seconds since stop"><div id="read"></div></section>
+<div class="grid"><article><h2>Position track</h2><p>North versus east in metres from the first logged fix. All three tracks use the same scale.</p><svg id="track" viewBox="0 0 470 275" role="img" aria-label="Path"></svg>
+<p id="walking"></p></article>
+<article id="pool"><h2>Training tradeoffs</h2><p>Stationary scatter (m) along the horizontal axis. Worst settling time (s) along the vertical axis.</p><svg id="trade" viewBox="0 0 470 275" role="img" aria-label="Training scatter and settling time"></svg>
+<p id="cut"></p></article></div>
+<section><h2>First five seconds after the final stop</h2><p id="early"></p>
+<details id="settings"><summary>Explore every setting</summary><p>Sorted by training results. The last two columns show the reserved stop.</p><div id="more" class="scroll"></div></details></section>
+<footer id="foot"></footer></main>
+<script>
+const [s,ranking,curves,route]=__DATA__;
+const $=id=>document.getElementById(id), f=(n,k=2)=>n==null?'—':n.toFixed(k), palette=['#697592','#be591b','#007762'];
+const base=s.baseline,best=s.candidate,raw=s.raw;
+const config=r=>r.slow_s+' / '+r.fast_s+' / '+r.switch_m;
+$('run').textContent=s.settings_count+' settings · '+s.matched+' paired fixes';
+$('headline').textContent='Final stop · '+f(base.test_settle_s)+' s with the defaults, '+f(best.test_settle_s)+' s with the candidate. Raw GPS reached the same one-yard criterion in '+f(raw.test_settle_s)+' s.';
+function table(list){
+ return '<table><thead><tr>'+['Track','Slow s / Fast s / Switch m','Train RMS (m)','Train stop (s)','Final RMS (m)','Final stop (s)'].map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+list.map(([label,r])=>'<tr class="'+(r===best||r===ranking[0]?'pick':'')+'">'+[label,r.slow_s?config(r):'—',f(r.train_rms_m,3),f(r.train_worst_s),f(r.test_rms_m,3),f(r.test_settle_s)].map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+}
+$('table').innerHTML=table([['Raw',raw],['Default',base],['Candidate',best]]);
+$('check').textContent='Replay check · After 30 s, the default replay differed from the recorded output by '+f(s.baseline_check_rms_m*1000,1)+' mm RMS. The filter starts fresh and needs two fixes.';
+$('more').innerHTML=table(ranking.map((r,i)=>[i+1,r]));
+const dot=(x,y,color,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'"/>';
+function axes(w,h,x0,x1,y0,y1){
+ const x=v=>54+(w-78)*(v-x0)/(x1-x0), y=v=>h-32-(h-48)*(v-y0)/(y1-y0);
+ let grid='';
+ for(let i=0;i<=4;i++){
+  const a=x0+(x1-x0)*i/4,b=y0+(y1-y0)*i/4;
+  grid+='<path d="M54 '+y(b)+'H'+(w-24)+'" stroke="#dbe5df"/><text x="46" text-anchor="end" y="'+(y(b)+4)+'">'+f(b,y1-y0<1?3:1)+'</text><text text-anchor="middle" x="'+x(a)+'" y="'+(h-10)+'">'+f(a,x1-x0<1?3:1)+'</text>';
+ }
+ return {x,y,grid};
+}
+const line=(pts,color,width)=>'<polyline points="'+pts.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linejoin="round"/>';
+const choice=$('stop'),slider=$('scrub');
+curves.forEach((_,i)=>choice.add(new Option((i===curves.length-1?'Reserved':'Training')+' · '+s.windows[i+1][0]+' s',i)));
+choice.selectedIndex=curves.length-1;
+function chart(){
+ const n=choice.selectedIndex, set=curves[n], range=s.windows[n+1];
+ const {x,y,grid}=axes(800,247,0,range[1]-range[0],0,Math.max(1.1,...set.flatMap(r=>r.slice(1)))*1.06);
+ let body=grid+'<path d="M54 '+y(.9144)+'H776" stroke="#45564a" stroke-dasharray="6 5"/>';
+ palette.forEach((c,j)=>body+=line(set.map(r=>[x(r[0]),y(r[j+1])]),c,2.4));
+ slider.max=set.length-1;slider.value=0;
+ function draw(){
+  const row=set[+slider.value],u=x(row[0]);
+  $('curve').innerHTML=body+'<path d="M'+u+' 16V215" stroke="#9bb0a4"/>'+palette.map((c,j)=>dot(u,y(row[j+1]),c)).join('');
+  $('read').textContent=f(row[0])+' s   ·   Raw '+f(row[1])+' m   ·   Default '+f(row[2])+' m   ·   Candidate '+f(row[3])+' m';
+ }
+ slider.oninput=draw;draw();
+}
+choice.onchange=chart;chart();
+const points=route.flatMap(r=>[[r[1],r[2]],[r[3],r[4]],[r[5],r[6]]]);
+const east=points.map(p=>p[0]),north=points.map(p=>p[1]);
+const min=a=>Math.min(...a),max=a=>Math.max(...a),mid=a=>(min(a)+max(a))/2;
+const scale=1.13*Math.max(.01,(max(east)-min(east))/392,(max(north)-min(north))/227);
+const path=axes(470,275,mid(east)-196*scale,mid(east)+196*scale,mid(north)-113.5*scale,mid(north)+113.5*scale);
+$('track').innerHTML=path.grid+palette.map((c,j)=>line(route.map(r=>[path.x(r[1+2*j]),path.y(r[2+2*j])]),c,[5,3,1.8][j])).join('');
+$('walking').textContent='RMS separation from raw GPS while walking: '+f(s.track_stats[1].walk_offset_m)+' m default and '+f(s.track_stats[2].walk_offset_m)+' m candidate. This measures tracking differences, not ground truth.';
+if(s.locked) {
+ $('mode').textContent='Fixed candidate · no retuning';
+ $('settings').style.display='none';
+ $('pool').innerHTML='<h2>Validation run</h2><p>The preset was fixed before this comparison. All stops are available in the selector above. Compare the final times, stationary scatter and arrival errors even if the candidate loses.</p>';
+}else{
+const valid=ranking.filter(r=>r.train_worst_s!=null), a=axes(470,275,0,1.08*max(valid.map(r=>r.train_rms_m).concat(s.band_limit_m)),0,1.08*Math.max(1,...valid.map(r=>r.train_worst_s)));
+const mark=(r,c,k)=>r.train_worst_s==null?'':dot(a.x(r.train_rms_m),a.y(r.train_worst_s),c,k);
+$('trade').innerHTML=a.grid+'<path d="M'+a.x(s.band_limit_m)+' 16V243" stroke="#08796b" stroke-dasharray="5 5"/>'+valid.map(r=>mark(r,'#91a79e',2.4)).join('')+mark(base,palette[1],6)+mark(best,palette[2],5);
+$('cut').textContent='The dashed line is the training cutoff of '+f(s.band_limit_m,3)+' m. Settings within 2 cm of the lowest eligible scatter compete on settling speed. Unsettled settings are omitted here.';
+}
+$('early').textContent='RMS separation from the final reference: '+f(raw.test_first5_m)+' m raw, '+f(base.test_first5_m)+' m default, '+f(best.test_first5_m)+' m candidate.';
+$('foot').textContent='One session · Each stationary window uses its last 15 s for radial RMS scatter around its own mean. Settling starts at the first of three consecutive fixes within one yard. A dash means unavailable. Locations are relative. No device settings were changed.';
+</script></body></html>

@@ -85,7 +85,7 @@ test-course: $(COURSE_TARGET)
 # Run All Tests
 # ========================================
 
-test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing
+test: test-distance test-shot test-course test-map test-hazard test-gps test-battery test-logger test-analysis test-timing test-replay
 	@echo ""
 	@echo "========================================"
 	@echo " ALL TEST SUITES PASSED"
@@ -96,7 +96,7 @@ test: test-distance test-shot test-course test-map test-hazard test-gps test-bat
 # ========================================
 
 clean:
-	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay gps_sweep
+	rm -f $(DISTANCE_TARGET) $(SHOT_TARGET) $(COURSE_TARGET) map_tests hazard_tests gps_tests battery_tests logger_tests timing_tests timing_replay field_replay gps_sweep
 
 MAP_SOURCES := src/HoleMap.cpp src/Distance.cpp test/test_map/test_map.cpp
 map_tests: test/test_map/camera_checks.h $(MAP_SOURCES) $(COURSE_HEADERS) include/HoleMap.h include/MapCamera.h include/CourseLayer.h include/courses/Jones8Geometry.h Makefile
@@ -162,3 +162,10 @@ test-timing: timing_tests timing_replay
 
 timing_replay: tools/replay_timing.cpp src/GpsFilter.cpp src/Distance.cpp include/GpsFilter.h include/Distance.h include/Coordinate.h Makefile
 	$(CXX) $(CXXFLAGS) $(CPPFLAGS) tools/replay_timing.cpp src/GpsFilter.cpp src/Distance.cpp -o $@
+
+field_replay: tools/field_replay.cpp src/GpsFilter.cpp src/Distance.cpp include/GpsFilter.h include/Distance.h include/Coordinate.h Makefile
+	$(CXX) $(CXXFLAGS) $(CPPFLAGS) -O2 tools/field_replay.cpp src/GpsFilter.cpp src/Distance.cpp -o $@
+
+.PHONY: test-replay
+test-replay: field_replay
+	python3 test/test_replay/test_replay.py
