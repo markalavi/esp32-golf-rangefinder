@@ -19,7 +19,7 @@
 // Operating Mode
 // ========================================
 
-constexpr bool SIMULATION_MODE = true;
+constexpr bool SIMULATION_MODE = false;
 
 // ========================================
 // Hardware Configuration
