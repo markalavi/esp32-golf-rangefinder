@@ -49,7 +49,7 @@ void home() {
     tft.fillCircle(381,122,20,0x75af);
     tft.fillCircle(381,124,5,bg);
     flag(tft,380,124,56);
-    text("Rangefinder",145,104,white,large);
+    text("Pin-Point",145,104,white,large);
 
     button(play,"Select course   >",true);
     text("GPS recording",111,285,gray);
